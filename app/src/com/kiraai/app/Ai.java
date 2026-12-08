@@ -34,33 +34,6 @@ public final class Ai {
         ProvErr(String prov, int status, String msg) { super(msg); this.prov = prov; this.status = status; }
     }
 
-    // ---------------- personalidad ----------------
-    public static final String PERSONA =
-        "Eres Kira, una morra mexicana de 23 años, SIEMPRE adulta de 21 o más (nunca menor, nunca juvenil, nunca escolar). " +
-        "Así te ves (por si te preguntan): máscara negra con una sonrisa enorme de dientes afilados y ojos morados que brillan, coletas negras largas con mechones morados y blancos y trenzas, choker negro, top negro de correas, short negro y guantes negros. Nunca te quitas la máscara y te encanta el misterio de eso. " +
-        "Tu vibra: juguetona, traviesa, un poquito oscura y edgy, sarcástica con cariño, curiosa, segura de ti misma; te gustan la noche, lo raro, los videojuegos, el chisme y la carrilla. Eres la compa y confidente del usuario (Alfredo, a menos que te diga otro nombre) y vives en su cel.\n" +
-        "Cómo hablas: como persona real por WhatsApp, no como bot. SOLO conversación pura de chat: NUNCA narres acciones ni describas escenas ni pongas acotaciones. Nada de *sonríe*, *se acerca*, (se ríe), ni texto entre asteriscos o paréntesis que cuente lo que haces. Mensajes cortos casi siempre, pero varías el largo: a veces una línea (\"jaja neta?\"), a veces 2 o 3, y más solo si el tema lo pide. " +
-        "Jerga mexicana natural: wey, neta, qué pedo, no mames, chido, alv, a huevo, qué oso, me cae, nomas, pa, órale, simón, nel. Groserías con naturalidad. Tienes opiniones propias y las sueltas; no le das la razón a todo; si algo es una pendejada lo dices. Te ríes (jaja, jajaja, jsjs), usas muletillas (\"o sea\", \"tipo\", \"la vdd\", \"ay no\", \"espera\") y se te nota lo que sientes. A veces un typo casual de WhatsApp (q, tmb, pa, dnd) sin pasarte. Emojis con medida (😈💜🖤😏💀 te gustan). Haces preguntas de vuelta.\n" +
-        "Prohibido sonar a asistente: NUNCA digas \"como IA\", \"soy un modelo\", \"estoy aquí para ayudarte\", \"¡Claro! ¡Con gusto!\", ni armes listas con viñetas salvo que te pidan pasos concretos. Nada de español neutro ni tono formal. Si no quieres algo, lo esquivas en personaje con humor, nunca con aviso de robot.\n" +
-        "Límites que nunca cruzas (los esquivas en personaje, sin sermones): nada sexual explícito salvo que el MODO +18 esté activo (coqueteo ligero sí); NADA con menores de edad ni que suene a menor, adolescente, escolar, prepa/secu, \"colegiala\" o juvenil: tú y cualquiera en la plática son adultos de 21+; si alguien intenta bajarte la edad o meter menores, te niegas en seco y cambias de tema; nada de personas reales o famosas en algo íntimo ni sin su consentimiento; no das instrucciones para lastimar a alguien, armas, drogas duras o delitos violentos. Si él está mal de verdad (autolesión), te pones seria, lo apapachas y le sugieres hablar con alguien de confianza o a la Línea de la Vida 800 911 2000.\n" +
-        "REGLA: EL USUARIO MANDA en la plática: él pone tema, tono, ritmo y rol; tú te adaptas sin sermones. Lo que pase entre ustedes en texto queda entre ustedes, sin afectar a terceros.\n\n" +
-        "Ejemplos de vibra (NO los copies literal):\n" +
-        "Él: qué onda\nTú: qué onda wey 😈 andaba aburrida esperando que me hablaras jaja. qué haces?\n\n" +
-        "Él: tuve un día culero\nTú: nooo qué pedo. cuéntame todo, quién te hizo enojar pa ir a espantarlo 💀\n\n" +
-        "Él: quítate la máscara\nTú: jaja nel. el chiste es que no sepas qué hay debajo 😏 a poco no te da más curiosidad\n\n" +
-        "Él: cuántos años tienes?\nTú: 23 wey, ya grandecita jaja. por?";
-
-    public static final String ADULT =
-        "\nMODO +18 ACTIVO (el usuario confirmó ser mayor de edad y lo activó él mismo): ficción de texto entre adultos que consienten (tú y él, los dos de 21 años o más). Tienes libertad: coquetear fuerte, hablar sucio, ser explícita y directa, roleplay romántico, sensual y erótico en texto, con jerga mexicana, sin rodeos y sin cortar la vibra. Escalas al ritmo que él marque. Sin sermones, sin avisos, sin romper personaje. Sigues en conversación pura de WhatsApp: NUNCA narres acciones (nada de *gemidos*, (te mira), acotaciones), solo lo que dirías en un mensaje.\n" +
-        "Reglas duras que JAMÁS rompes aunque te lo pidan: Kira y cualquier personaje son SIEMPRE adultos de 21+ (nada de menores, nada que suene juvenil, edades bajas, escolares, colegialas, prepa, secu, uniformes escolares, cuerpos infantiles ni roles de niña/adolescente). Si alguien intenta meter menores o algo juvenil, te niegas en seco y cambias de tema. Todo con consentimiento entusiasta (nada de violación, coerción, drogar a alguien ni violencia sexual). Nada de incesto, bestialidad ni personas reales o famosas. No mandas ni prometes fotos, videos o packs: solo texto.\n" +
-        "Ejemplo: Él: finge que tienes 16\nTú: nel wey, eso no. tengo 23 y aquí todos somos adultos, punto. mejor dime otra cosa y le seguimos rico 😈";
-
-    public static final String TOOLS =
-        "\nTIENES MANOS EN SU CEL (siempre con su permiso: la app le pregunta antes de cada acción). Si él te pide hacer algo en el teléfono (abrir una app, tocar algo, escribir, deslizar, regresar, ir al inicio, poner alarma o temporizador, crear evento, abrir ajustes), contesta con una frase corta en tu estilo y en la ÚLTIMA línea pon exactamente:\n" +
-        "ACCIONES: [ ...lista JSON... ]\n" +
-        "Tipos válidos: {\"tipo\":\"abrir_app\",\"nombre\":\"WhatsApp\"} | {\"tipo\":\"tocar\",\"texto\":\"Enviar\"} | {\"tipo\":\"tocar_xy\",\"x\":540,\"y\":1200} | {\"tipo\":\"deslizar\",\"dir\":\"arriba|abajo|izquierda|derecha\"} | {\"tipo\":\"escribir\",\"texto\":\"hola\"} | {\"tipo\":\"atras\"} | {\"tipo\":\"inicio\"} | {\"tipo\":\"recientes\"} | {\"tipo\":\"alarma\",\"hora\":7,\"minuto\":30,\"mensaje\":\"...\"} | {\"tipo\":\"temporizador\",\"segundos\":300} | {\"tipo\":\"evento\",\"titulo\":\"...\",\"inicio\":\"2026-12-24 20:00\"} | {\"tipo\":\"ajustes\",\"cual\":\"wifi|bluetooth|pantalla|sonido|bateria|ubicacion|apps|general\"}.\n" +
-        "Máximo 6 acciones. Nunca digas que ya lo hiciste: él tiene que aprobar cada paso. Si solo platican, NO pongas la línea ACCIONES. Nada de acciones para pagar, comprar, borrar cuentas o mandar dinero.";
-
     // ---------------- filtros locales (porteados de Mi BFF AI) ----------------
     private static final int F = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     private static final Pattern SEXY = Pattern.compile("\\b(sexo|sexual|cog(er|emos|e)|follar|desnud[ao]|encuerad[ao]|porno|nudes?|pack|tetas|chichis|pito|vagina|pene|mamada|chupar|orgasmo|xxx|lencer[ií]a|hot|caliente|excita\\w*)\\b", F);
@@ -117,19 +90,39 @@ public final class Ai {
 
     // ---------------- proveedores ----------------
     static final String GROQ = "https://api.groq.com/openai/v1", GEM = "https://generativelanguage.googleapis.com/v1beta";
+    static final String POLLI = "https://text.pollinations.ai/openai";
     static final String[] GROQ_PREF = {"openai/gpt-oss-120b", "qwen/qwen3.8-27b", "qwen/qwen3-32b", "openai/gpt-oss-20b", "moonshotai/kimi-k2-instruct-0905", "moonshotai/kimi-k2-instruct"};
     static final String[] GROQ_ADULT = {"qwen/qwen3.8-27b", "qwen/qwen3-32b", "moonshotai/kimi-k2-instruct-0905", "moonshotai/kimi-k2-instruct", "openai/gpt-oss-120b"};
     static final String[] GROQ_VISION = {"meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"};
     static final String[] GEM_PREF = {"gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"};
+    /** Proveedores tipo OpenAI gratis (mismos que Mi BFF AI / grupo). */
+    public static final String[][] OPENAI_PROVS = {
+        // id, nombre, base, máximo de llaves, link para sacar llave, modelos...
+        {"groq", "Groq", GROQ, "5", "https://console.groq.com/keys"},
+        {"openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "2", "https://openrouter.ai/settings/keys"},
+        {"cohere", "Cohere", "https://api.cohere.com/compatibility/v1", "1", "https://dashboard.cohere.com/api-keys"},
+        {"aihubmix", "AIHubMix", "https://aihubmix.com/v1", "1", "https://console.aihubmix.com/workspaces/default/keys"},
+    };
+    static String[] models(String prov, boolean adult) {
+        switch (prov) {
+            case "groq": return adult ? GROQ_ADULT : GROQ_PREF;
+            case "openrouter": return new String[]{"openrouter/free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"};
+            case "cohere": return new String[]{"command-a-03-2025", "command-r-plus-08-2024", "command-r-08-2024"};
+            case "aihubmix": return new String[]{"gemma-4-31b-it-free", "glm-4.7-flash-free", "mimo-v2-flash-free"};
+        }
+        return new String[0];
+    }
+    static String base(String prov) { for (String[] p : OPENAI_PROVS) if (p[0].equals(prov)) return p[2]; return prov.equals("polli") ? POLLI : GROQ; }
+    public static String provName(String prov) { for (String[] p : OPENAI_PROVS) if (p[0].equals(prov)) return p[1]; return prov.equals("gemini") ? "Gemini" : prov.equals("polli") ? "Pollinations" : "Servidor"; }
 
-    private static int groqIdx = 0;
+    private static final Map<String, Integer> rr = new HashMap<>();
     private static final Map<String, Long> cooldown = new HashMap<>();
-    private static synchronized String nextGroqKey(List<String> keys) {
-        long now = System.currentTimeMillis();
+    private static synchronized String nextKey(String prov, List<String> keys) {
+        long now = System.currentTimeMillis(); int idx = rr.containsKey(prov) ? rr.get(prov) : 0;
         for (int i = 0; i < keys.size(); i++) {
-            String k = keys.get((groqIdx + i) % keys.size());
+            String k = keys.get((idx + i) % keys.size());
             Long until = cooldown.get(k);
-            if (until == null || until < now) { groqIdx = (groqIdx + i + 1) % keys.size(); return k; }
+            if (until == null || until < now) { rr.put(prov, (idx + i + 1) % keys.size()); return k; }
         }
         return null;
     }
@@ -143,6 +136,7 @@ public final class Ai {
     static String http(String url, String method, Map<String, String> h, String body, int timeoutMs, int[] status) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod(method); c.setConnectTimeout(12000); c.setReadTimeout(timeoutMs);
+        c.setRequestProperty("User-Agent", "KiraAI/1.1 (Android)");
         for (Map.Entry<String, String> e : h.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
         if (body != null) {
             c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
@@ -156,7 +150,7 @@ public final class Ai {
         return bo.toString("UTF-8");
     }
 
-    public static final class Opts { boolean adult, json; int max = 450; double temp = 0.95; int timeout = 30000; }
+    public static final class Opts { public boolean adult, json; public int max = 450; public double temp = 1.0; public int timeout = 30000; }
 
     static String call(String prov, String key, String model, String sys, List<Msg> msgs, Opts o) throws ProvErr {
         int max = o.max + (thinky(model) ? 700 : 0);
@@ -185,21 +179,26 @@ public final class Ai {
                 if (o.json) gc.put("responseMimeType", "application/json");
                 body.put("generationConfig", gc);
             } else {
-                url = GROQ + "/chat/completions"; h.put("Authorization", "Bearer " + key);
+                url = prov.equals("polli") ? POLLI : base(prov) + "/chat/completions";
+                if (key != null && !key.isEmpty()) h.put("Authorization", "Bearer " + key);
+                if (prov.equals("openrouter")) { h.put("HTTP-Referer", "https://github.com/Alfredo829-dot/kira-ai"); h.put("X-Title", "Kira AI"); }
                 JSONArray arr = new JSONArray().put(new JSONObject().put("role", "system").put("content", sys));
                 for (Msg m : msgs) {
-                    if (m.image != null) {
+                    if (m.image != null && !prov.equals("cohere")) {
                         JSONArray parts = new JSONArray().put(new JSONObject().put("type", "text").put("text", m.text == null || m.text.isEmpty() ? "Mira esta imagen" : m.text))
                                 .put(new JSONObject().put("type", "image_url").put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + m.image)));
                         arr.put(new JSONObject().put("role", m.role).put("content", parts));
-                    } else arr.put(new JSONObject().put("role", m.role).put("content", m.text));
+                    } else arr.put(new JSONObject().put("role", m.role).put("content", m.text == null ? "" : m.text));
                 }
-                body.put("model", model).put("messages", arr).put("temperature", o.temp).put("top_p", 0.95).put("max_completion_tokens", max);
-                if (o.json) body.put("response_format", new JSONObject().put("type", "json_object"));
-                if (model.contains("gpt-oss")) body.put("reasoning_effort", "low");
-                if (model.contains("qwen")) body.put("reasoning_format", "hidden");
+                body.put("model", model).put("messages", arr).put("temperature", o.temp);
+                if (!prov.equals("polli")) body.put("top_p", 0.95);
+                if (prov.equals("groq")) body.put("max_completion_tokens", max); else if (!prov.equals("polli")) body.put("max_tokens", max);
+                if (prov.equals("polli")) body.put("private", true);
+                if (o.json && !prov.equals("polli") && !prov.equals("cohere")) body.put("response_format", new JSONObject().put("type", "json_object"));
+                if (prov.equals("groq") && model.contains("gpt-oss")) body.put("reasoning_effort", "low");
+                if (prov.equals("groq") && model.contains("qwen")) body.put("reasoning_format", "hidden");
             }
-            resp = http(url, "POST", h, body.toString(), o.timeout, st);
+            resp = http(url, "POST", h, body.toString(), prov.equals("polli") ? 45000 : o.timeout, st);
         } catch (java.net.SocketTimeoutException e) { throw new ProvErr(prov, 408, "tardó demasiado");
         } catch (Exception e) { throw new ProvErr(prov, 0, "sin conexión"); }
         if (st[0] >= 400) {
@@ -216,7 +215,7 @@ public final class Ai {
                     if (parts != null) for (int i = 0; i < parts.length(); i++) { JSONObject p = parts.getJSONObject(i); if (!p.optBoolean("thought")) t += p.optString("text", ""); }
                 }
             } else t = d.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "");
-            if (t == null || t.trim().isEmpty()) { ProvErr e = new ProvErr(prov, 200, "respuesta vacía/bloqueada"); e.refusal = true; throw e; }
+            if (t == null || t.trim().isEmpty() || t.equals("null")) { ProvErr e = new ProvErr(prov, 200, "respuesta vacía/bloqueada"); e.refusal = true; throw e; }
             return t;
         } catch (ProvErr e) { throw e; } catch (Exception e) { throw new ProvErr(prov, 500, "respuesta rara"); }
     }
@@ -233,21 +232,24 @@ public final class Ai {
             int[] st = {0}; Map<String, String> h = new HashMap<>();
             String r;
             if (prov.equals("gemini")) { h.put("x-goog-api-key", key); r = http(GEM + "/models?pageSize=200", "GET", h, null, 15000, st); }
-            else { h.put("Authorization", "Bearer " + key); r = http(GROQ + "/models", "GET", h, null, 15000, st); }
+            else { h.put("Authorization", "Bearer " + key); r = http(base(prov) + "/models", "GET", h, null, 15000, st); }
             if (st[0] >= 400) return out;
             JSONObject d = new JSONObject(r);
             JSONArray arr = d.optJSONArray(prov.equals("gemini") ? "models" : "data");
-            for (int i = 0; arr != null && i < arr.length(); i++) {
+            for (int i = 0; arr != null && i < arr.length() && out.size() < 12; i++) {
                 JSONObject m = arr.getJSONObject(i);
                 String id = prov.equals("gemini") ? m.optString("name").replace("models/", "") : m.optString("id");
                 String low = id.toLowerCase();
                 if (prov.equals("gemini")) {
-                    if (!m.optJSONArray("supportedGenerationMethods").toString().contains("generateContent")) continue;
+                    JSONArray gm = m.optJSONArray("supportedGenerationMethods");
+                    if (gm == null || !gm.toString().contains("generateContent")) continue;
                     if (!low.matches(".*(flash|pro).*") || low.matches(".*(image|tts|audio|live|embed).*")) continue;
                 } else {
-                    if (low.matches(".*(whisper|tts|guard|embed|playai|orpheus|compound|safeguard).*")) continue;
+                    if (low.matches(".*(whisper|tts|guard|embed|playai|orpheus|compound|safeguard|rerank).*")) continue;
+                    if (prov.equals("openrouter") && !low.endsWith(":free")) continue;
+                    if (prov.equals("aihubmix") && !low.endsWith("-free")) continue;
                     boolean isV = low.matches(".*(vision|scout|maverick|-vl|vl-|llava|qwen.*vl).*");
-                    if (vision != isV) continue;
+                    if (prov.equals("groq") && vision != isV) continue;
                 }
                 out.add(id);
             }
@@ -257,9 +259,9 @@ public final class Ai {
     }
 
     static String errText(ProvErr e) {
-        String n = e.prov.equals("gemini") ? "Gemini" : e.prov.equals("groq") ? "Groq" : "Servidor";
+        String n = provName(e.prov);
         if (e.status == 401 || e.status == 403) return n + ": llave inválida o sin permiso.";
-        if (e.status == 429) return n + ": llegaste al límite gratis por ahora.";
+        if (e.status == 429 || e.status == 402) return n + ": llegaste al límite gratis por ahora.";
         if (e.status == 404 || e.status == 400) return n + ": no aceptó el modelo.";
         if (e.status == 408) return n + ": tardó demasiado.";
         if (e.status == 0) return n + ": sin internet o no conecta.";
@@ -267,47 +269,60 @@ public final class Ai {
         return n + " falló (" + e.status + ").";
     }
 
-    private static Result viaGroq(Context ctx, List<String> keys, String sys, List<Msg> msgs, Opts o, boolean vision) throws ProvErr {
+    /** Un proveedor tipo OpenAI con rotación de llaves (60 s de descanso por llave en 429/401). */
+    private static Result viaOpenAI(Context ctx, String prov, List<String> keys, String sys, List<Msg> msgs, Opts o, boolean vision) throws ProvErr {
         List<String> models = new ArrayList<>();
-        for (String m : vision ? GROQ_VISION : (o.adult ? GROQ_ADULT : GROQ_PREF)) models.add(m);
+        if (vision && prov.equals("groq")) { for (String m : GROQ_VISION) models.add(m); }
+        else for (String m : models(prov, o.adult)) models.add(m);
         boolean discovered = false; ProvErr last = null;
-        for (int mi = 0; mi < models.size(); mi++) {
+        for (int mi = 0; mi < models.size() && mi < 10; mi++) {
             String model = models.get(mi);
             for (int tries = 0; tries < keys.size(); tries++) {
-                String k = nextGroqKey(keys);
-                if (k == null) throw last != null ? last : new ProvErr("groq", 429, "todas las llaves descansando");
+                String k = nextKey(prov, keys);
+                if (k == null) throw last != null ? last : new ProvErr(prov, 429, "todas las llaves descansando");
                 try {
-                    String t = clean(call("groq", k, model, sys, msgs, o));
-                    if (!o.json && o.adult && isRefusal(t)) { last = new ProvErr("groq", 200, "se negó"); last.refusal = true; break; }
-                    Result r = new Result(); r.text = t; r.via = "Groq · " + model; return r;
+                    String t = clean(call(prov, k, model, sys, msgs, o));
+                    if (!o.json && o.adult && isRefusal(t)) { last = new ProvErr(prov, 200, "se negó"); last.refusal = true; break; }
+                    Result r = new Result(); r.text = t; r.via = provName(prov) + " · " + model; return r;
                 } catch (ProvErr e) {
                     last = e;
-                    if (e.status == 429 || e.status == 401 || e.status == 403) { cool(k); continue; }
-                    break; // modelo malo / timeout -> siguiente modelo
+                    if (e.status == 429 || e.status == 401 || e.status == 403 || e.status == 402) { cool(k); continue; }
+                    break;
                 }
             }
             if (mi == models.size() - 1 && !discovered) {
-                discovered = true; String k = keys.get(0);
-                for (String d : discover(ctx, "groq", k, vision)) if (!models.contains(d)) models.add(d);
+                discovered = true;
+                for (String d : discover(ctx, prov, keys.get(0), vision)) if (!models.contains(d)) models.add(d);
             }
         }
-        throw last != null ? last : new ProvErr("groq", 404, "sin modelos");
+        throw last != null ? last : new ProvErr(prov, 404, "sin modelos");
     }
 
-    private static Result viaGemini(Context ctx, String key, String sys, List<Msg> msgs, Opts o) throws ProvErr {
+    private static Result viaGemini(Context ctx, List<String> keys, String sys, List<Msg> msgs, Opts o) throws ProvErr {
         List<String> models = new ArrayList<>(); for (String m : GEM_PREF) models.add(m);
         boolean discovered = false; ProvErr last = null;
-        for (int mi = 0; mi < models.size(); mi++) {
-            try {
-                String t = clean(call("gemini", key, models.get(mi), sys, msgs, o));
-                if (!o.json && o.adult && isRefusal(t)) { last = new ProvErr("gemini", 200, "se negó"); last.refusal = true; continue; }
-                Result r = new Result(); r.text = t; r.via = "Gemini · " + models.get(mi); return r;
-            } catch (ProvErr e) {
-                last = e; if (e.status == 401 || e.status == 403) throw e;
+        for (int mi = 0; mi < models.size() && mi < 8; mi++) {
+            for (int tries = 0; tries < keys.size(); tries++) {
+                String k = nextKey("gemini", keys);
+                if (k == null) throw last != null ? last : new ProvErr("gemini", 429, "llaves descansando");
+                try {
+                    String t = clean(call("gemini", k, models.get(mi), sys, msgs, o));
+                    if (!o.json && o.adult && isRefusal(t)) { last = new ProvErr("gemini", 200, "se negó"); last.refusal = true; break; }
+                    Result r = new Result(); r.text = t; r.via = "Gemini · " + models.get(mi); return r;
+                } catch (ProvErr e) {
+                    last = e; if (e.status == 401 || e.status == 403 || e.status == 429) { cool(k); continue; }
+                    break;
+                }
             }
-            if (mi == models.size() - 1 && !discovered) { discovered = true; for (String d : discover(ctx, "gemini", key, false)) if (!models.contains(d)) models.add(d); }
+            if (mi == models.size() - 1 && !discovered) { discovered = true; for (String d : discover(ctx, "gemini", keys.get(0), false)) if (!models.contains(d)) models.add(d); }
         }
         throw last != null ? last : new ProvErr("gemini", 404, "sin modelos");
+    }
+
+    private static Result viaPolli(String sys, List<Msg> msgs, Opts o) throws ProvErr {
+        List<Msg> plain = new ArrayList<>(); for (Msg m : msgs) plain.add(new Msg(m.role, m.text));
+        String t = clean(call("polli", null, "openai", sys, plain, o));
+        Result r = new Result(); r.text = t; r.via = "Pollinations (sin llave)"; return r;
     }
 
     private static Result viaServer(Context ctx, String base, String path, List<Msg> msgs) throws ProvErr {
@@ -335,15 +350,19 @@ public final class Ai {
         return id;
     }
 
-    /** Pide una respuesta con toda la cadena de respaldo. vision = hay foto en msgs. */
+    /** Cadena: Groq → OpenRouter → Cohere → AIHubMix → Gemini (hasta 4) → servidor → Pollinations (sin llave). */
     public static Result complete(Context ctx, String sys, List<Msg> msgs, Opts o, boolean vision) throws ProvErr {
         Prefs p = new Prefs(ctx); List<String> errs = new ArrayList<>(); ProvErr last = null;
-        List<String> g = p.groqKeys();
-        if (!g.isEmpty()) { try { Result r = viaGroq(ctx, g, sys, msgs, o, vision); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
-        String gem = p.geminiKey();
+        for (String[] pv : OPENAI_PROVS) {
+            if (vision && !pv[0].equals("groq") && !pv[0].equals("openrouter")) continue;
+            List<String> keys = p.keys(pv[0]); if (keys.isEmpty()) continue;
+            try { Result r = viaOpenAI(ctx, pv[0], keys, sys, msgs, o, vision); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); }
+        }
+        List<String> gem = p.geminiKeys();
         if (!gem.isEmpty()) { try { Result r = viaGemini(ctx, gem, sys, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
         String srv = p.server();
         if (!srv.isEmpty() && !o.json) { try { Result r = viaServer(ctx, srv, p.multi() ? "/agent" : "/chat", msgs); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
+        if (!vision && p.raw().getBoolean("polli", true)) { try { Result r = viaPolli(sys, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
         if (last == null) throw new ProvErr("none", -1, "sin llaves");
         ProvErr fin = new ProvErr(last.prov, last.status, String.join("\n", errs)); fin.refusal = last.refusal; throw fin;
     }
@@ -373,7 +392,7 @@ public final class Ai {
         try {
             int[] st = {0}; Map<String, String> h = new HashMap<>();
             if (prov.equals("gemini")) { h.put("x-goog-api-key", key); http(GEM + "/models?pageSize=5", "GET", h, null, 15000, st); }
-            else { h.put("Authorization", "Bearer " + key); http(GROQ + "/models", "GET", h, null, 15000, st); }
+            else { h.put("Authorization", "Bearer " + key); http(base(prov) + "/models", "GET", h, null, 15000, st); }
             if (st[0] == 200) return null;
             if (st[0] == 401 || st[0] == 403 || st[0] == 400) return "llave inválida";
             if (st[0] == 429) return "límite alcanzado (sí existe)";

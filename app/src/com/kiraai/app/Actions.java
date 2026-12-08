@@ -55,6 +55,7 @@ public final class Actions {
             case "alarma": return String.format(Locale.US, "Kira quiere poner una alarma a las %02d:%02d — ¿Permitir?", a.optInt("hora"), a.optInt("minuto"));
             case "temporizador": return "Kira quiere poner un temporizador de " + Math.max(1, a.optInt("segundos") / 60) + " min — ¿Permitir?";
             case "evento": return "Kira quiere crear el evento '" + a.optString("titulo") + "' (" + a.optString("inicio") + ") — ¿Permitir?";
+            case "recordatorio": return "Kira quiere ponerte un recordatorio en " + Math.max(1, a.optInt("minutos", 10)) + " min: '" + a.optString("texto") + "' — ¿Permitir?";
             case "ajustes": return "Kira quiere abrir Ajustes de " + a.optString("cual", "general") + " — ¿Permitir?";
             default: return "Kira quiere hacer: " + t + " — ¿Permitir?";
         }
@@ -88,6 +89,7 @@ public final class Actions {
             }
             Intent i = null;
             switch (t) {
+                case "recordatorio": Notes.remind(c, a.optString("texto", "Kira te recuerda algo"), Math.max(1, a.optInt("minutos", 10))); return null;
                 case "abrir_app": i = launchFor(c, a.optString("nombre")); if (i == null) return "No encontré la app '" + a.optString("nombre") + "'."; break;
                 case "alarma": i = new Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, a.optInt("hora")).putExtra(AlarmClock.EXTRA_MINUTES, a.optInt("minuto")).putExtra(AlarmClock.EXTRA_MESSAGE, a.optString("mensaje", "Kira")); break;
                 case "temporizador": i = new Intent(AlarmClock.ACTION_SET_TIMER).putExtra(AlarmClock.EXTRA_LENGTH, Math.max(1, a.optInt("segundos", 60))).putExtra(AlarmClock.EXTRA_MESSAGE, "Kira").putExtra(AlarmClock.EXTRA_SKIP_UI, false); break;

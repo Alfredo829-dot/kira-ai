@@ -8,7 +8,11 @@ class H(http.server.BaseHTTPRequestHandler):
             out={'description':'(prueba) ya vi tu pantalla wey, me llegó una imagen de %d KB 👀'%(len(img)//1024),'provider':'mock'}
         else:
             last=(d.get('messages') or [{}])[-1].get('content','')
-            if 'ajustes' in last.lower():
+            if 'prueba11' in last.lower():
+                out={'reply':'[reac:😂] jajaja no mames\nte pasas de lanza wey\n[sticker:jaja]','provider':'mock'}
+            elif 'recordatorio' in last.lower():
+                out={'reply':'sale, yo te aviso 😈\nACCIONES: [{"tipo":"recordatorio","minutos":1,"texto":"tomar agua"}]','provider':'mock'}
+            elif 'ajustes' in last.lower():
                 out={'reply':'va, deja lo abro 😈\nACCIONES: [{"tipo":"abrir_app","nombre":"Settings"},{"tipo":"tocar","texto":"Network & internet"}]','provider':'mock'}
             else:
                 out={'reply':'jaja qué onda wey 😈 (respuesta de prueba del servidor falso)','provider':'mock'}

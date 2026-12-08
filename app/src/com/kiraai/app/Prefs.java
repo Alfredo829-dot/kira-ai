@@ -65,12 +65,24 @@ public final class Prefs {
     }
     public static String cleanKey(String k) { return k == null ? "" : k.replaceAll("\\s+", "").replace("\"", "").replace("'", ""); }
 
-    public java.util.List<String> groqKeys() {
+    public static int maxKeys(String prov) {
+        for (String[] p : Ai.OPENAI_PROVS) if (p[0].equals(prov)) return Integer.parseInt(p[3]);
+        return prov.equals("gemini") ? 4 : 0;
+    }
+    /** Nombre interno de la llave i (compatible con 1.0: groq0..4 y "gemini"). */
+    public static String keyName(String prov, int i) { return prov.equals("gemini") ? (i == 0 ? "gemini" : "gemini" + i) : prov + i; }
+    public java.util.List<String> keys(String prov) {
         java.util.List<String> l = new java.util.ArrayList<>();
-        for (int i = 0; i < MAX_GROQ; i++) { String k = secret("groq" + i); if (!k.isEmpty()) l.add(k); }
+        for (int i = 0; i < maxKeys(prov); i++) { String k = secret(keyName(prov, i)); if (!k.isEmpty()) l.add(k); }
         return l;
     }
+    public java.util.List<String> groqKeys() { return keys("groq"); }
+    public java.util.List<String> geminiKeys() { return keys("gemini"); }
     public String geminiKey() { return secret("gemini"); }
+    public boolean anyKey() {
+        for (String[] p : Ai.OPENAI_PROVS) if (!keys(p[0]).isEmpty()) return true;
+        return !geminiKeys().isEmpty() || !server().isEmpty();
+    }
 
     // ---------- ajustes normales ----------
     public boolean adult() { return sp.getBoolean("adult", false); }
@@ -81,4 +93,11 @@ public final class Prefs {
     public String server() { return sp.getString("server", "").trim(); }
     public void put(String k, boolean v) { sp.edit().putBoolean(k, v).commit(); }
     public void put(String k, String v) { sp.edit().putString(k, v).commit(); }
+    public void put(String k, int v) { sp.edit().putInt(k, v).commit(); }
+    public String str(String k, String d) { return sp.getString(k, d); }
+    public int num(String k, int d) { return sp.getInt(k, d); }
+    public boolean flag(String k, boolean d) { return sp.getBoolean(k, d); }
+    public boolean intense() { return adult() && sp.getBoolean("intense", false); }
+    public String mood() { return sp.getString("mood", "auto"); }
+    public String theme() { return sp.getString("theme", "noche"); }
 }

@@ -2,7 +2,7 @@
 
 App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin servidor**: llama directo a **Groq** (primero, hasta 5 llaves rotando) y **Gemini** (respaldo) con tus llaves gratis, guardadas **cifradas solo en tu cel** (AES-GCM con clave del Android Keystore). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** ver [Releases](../../releases) → `KiraAI-1.0.0.apk`
+**Descarga:** ver [Releases](../../releases) → `KiraAI-1.1.0.apk` (la 1.0.0 sigue ahí de respaldo)
 
 ## Qué trae
 - Chat estilo WhatsApp: Kira de fondo a pantalla completa, "en línea" / "escribiendo...", chip HOY, "••• Kira está escribiendo...", burbujas ~30% transparentes. La barra sube encima del teclado y el fondo NO se encoge.
@@ -14,6 +14,23 @@ App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin s
 - 👁 **Ojos**: MediaProjection con el permiso oficial; solo captura cuando tú pides (cámara 📹 arriba, "Kira, mira mi pantalla" o la notificación "👁 Mirar").
 - ✋ **Manos**: Servicio de Accesibilidad que lee el texto de pantalla y toca / desliza / escribe / atrás / inicio / recientes / abre apps. **Cada acción pide "¿Permitir?"** (en el chat o en una tarjeta encima de la otra app). Pausa en 1 toque: chip en el chat, notificación fija o mosaico "Manos Kira".
 - Herramientas: dictado, voz (TTS), modo manos libres (📞), copiar/compartir, alarma, temporizador, calendario, ajustes.
+
+## Nuevo en 1.1
+- **Más intensa y humana**: 9 humores (traviesa, intensa, tierna, sarcástica, misteriosa, celosa, mandona, chismosa o auto), modo intenso y barra de intensidad +18, aprende lo que te gusta y lo que no. Siempre adulta de 23; si sale algo de menores el +18 se apaga solo.
+- **Kira viva**: respira, se mece, parpadea y le brillan los ojos; partículas según el tema; puntitos de "escribiendo"; burbujas que entran animadas; reacciones con estallido de emojis. Se puede apagar la animación (ahorra batería).
+- **7 temas** de fondo (Kira igualita): noche, neón rosa, rojo pasión, lluvia, oro, bosque, nieve.
+- **Barra de herramientas**: Humor, Juegos (8: verdad o reto, qué prefieres, adivina la peli, 20 preguntas, trivia, historia en cadena, batalla de rimas, reto del día), Sorpréndeme, Dibujar (Pollinations, gratis sin llave), Investigar (Wikipedia/DuckDuckGo con fuente), Notas, Recuérdame (notificación a la hora exacta, sobrevive reinicio), Tema.
+- **Stickers propios de Kira** (9) y reacciones ❤️😂😈🔥😮😢; Kira también te reacciona y manda stickers.
+- Mantén presionada una burbuja: reaccionar, copiar, compartir, leer en voz alta, guardar como recuerdo, otra respuesta, guardar imagen, borrar.
+- Kira te escribe sola (saludo si regresas tras 3 h, y si te quedas callado 4 min).
+- Buscar en el chat y exportarlo a texto.
+- **Voz neural mexicana sin internet** (sherpa-onnx + Piper es_MX, se baja una vez ~23 MB desde Ajustes) y micrófono dentro de la app sin pitido.
+- Más proveedores gratis: Groq x5 → OpenRouter x2 → Cohere → AIHubMix → Gemini x4 → servidor → Pollinations (sin llave).
+
+## Licencias de terceros
+- sherpa-onnx v1.13.8 (Apache-2.0) para la voz neural. Ver `third_party/README.md`.
+- Voz Piper `es_MX-claude-high` (Apache-2.0, HirCoir/Piper-TTS-Spanish).
+- Imágenes y texto de respaldo: Pollinations.ai (gratis, sin llave; pone marca de agua).
 
 ## Compilar (sin Gradle)
 `app/build.sh` usa aapt2 + javac + d8 + apksigner (UI en Views normales, sin Compose).

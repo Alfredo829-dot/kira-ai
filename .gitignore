@@ -21,3 +21,9 @@ screens/confirm-chat.png
 screens/vision.png
 screens/nokey.png
 screens/settings.png
+# v1.1: binarios grandes de terceros (ver third_party/README.md)
+third_party/*
+!third_party/README.md
+screens/v11/tmp.png
+test/http.log
+backup-v1.0/*.apk

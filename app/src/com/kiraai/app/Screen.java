@@ -27,5 +27,6 @@ public abstract class Screen extends Activity {
         setContentView(outer);
         return body;
     }
+    @Override public void finish() { super.finish(); overridePendingTransition(R.anim.kira_stay, R.anim.kira_out); }
     protected TextView note(String s) { TextView t = Ui.text(this, s, 14, Ui.MUTED); t.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 4)); body.addView(t); return t; }
 }
