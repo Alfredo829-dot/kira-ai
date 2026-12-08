@@ -67,53 +67,131 @@ public class Stage extends View {
 
     // ================= rig (malla) =================
     private int cols, rows; private float px, py; private boolean rigOk;
-    private float[] rx, ry, wHead, wHair, wRise, wChest, wJaw, hLen, verts;
+    private float[] rx, ry, wHead, wHair, wRise, wChest, wJaw, hLen, wTorso, wHip, wShrug, wArm, verts;
     private final Bitmap[][] lids = new Bitmap[2][3]; private final float[][] lidAt = new float[2][2];
+    static final float HIPX = 540f, HIPY = 1450f;                       // pivote del torso (cadera), en coords de la capa
+    static final float[][] ROOTS = {{215f, 200f}, {870f, 170f}};        // raíz de cada coleta
     private void loadRig(BitmapFactory.Options o) throws Exception {
         byte[] all; try (InputStream is = getResources().openRawResource(R.raw.kira_rig)) { all = new byte[is.available()]; new DataInputStream(is).readFully(all); }
         ByteBuffer bb = ByteBuffer.wrap(all).order(ByteOrder.LITTLE_ENDIAN);
         cols = bb.getInt(); rows = bb.getInt(); px = bb.getInt(); py = bb.getInt();
         int n = (cols + 1) * (rows + 1);
-        rx = new float[n]; ry = new float[n]; wHead = new float[n]; wHair = new float[n]; wRise = new float[n]; wChest = new float[n]; wJaw = new float[n]; hLen = new float[n]; verts = new float[n * 2];
+        rx = new float[n]; ry = new float[n]; wHead = new float[n]; wHair = new float[n]; wRise = new float[n]; wChest = new float[n]; wJaw = new float[n]; hLen = new float[n];
+        wTorso = new float[n]; wHip = new float[n]; wShrug = new float[n]; wArm = new float[n]; verts = new float[n * 2];
         float bw = kira.getWidth(), bh = kira.getHeight();
         for (int j = 0, i = 0; j <= rows; j++) for (int k = 0; k <= cols; k++, i++) {
             rx[i] = bw * k / cols; ry[i] = bh * j / rows;
-            wHead[i] = (bb.get() & 0xFF) / 255f; wHair[i] = (bb.get() & 0xFF) / 255f; wRise[i] = (bb.get() & 0xFF) / 255f;
-            wChest[i] = (bb.get() & 0xFF) / 255f; wJaw[i] = (bb.get() & 0xFF) / 255f; hLen[i] = (bb.get() & 0xFF) / 255f;
+            wHead[i] = u8(bb); wHair[i] = u8(bb); wRise[i] = u8(bb); wChest[i] = u8(bb); wJaw[i] = u8(bb); hLen[i] = u8(bb);
+            wTorso[i] = u8(bb); wHip[i] = u8(bb); wShrug[i] = u8(bb); wArm[i] = u8(bb);
         }
         for (int e = 0; e < 2; e++) { lidAt[e][0] = bb.getInt(); lidAt[e][1] = bb.getInt(); }
         int[][] ids = {{R.drawable.kira_lid_l1, R.drawable.kira_lid_l2, R.drawable.kira_lid_l3}, {R.drawable.kira_lid_r1, R.drawable.kira_lid_r2, R.drawable.kira_lid_r3}};
         for (int e = 0; e < 2; e++) for (int k = 0; k < 3; k++) lids[e][k] = BitmapFactory.decodeResource(getResources(), ids[e][k], o);
         rigOk = true;
     }
-    // humor -> {inclinación máx (°), sesgo (°), mirar cada min s, max s, periodo respiración s, pelo px, cabeceo px}
+    private static float u8(ByteBuffer bb) { return (bb.get() & 0xFF) / 255f; }
+    // humor -> {id, inclinación máx (°), sesgo (°), mirar cada min s, max s, periodo respiración s, viento pelo, cabeceo px, energía, parpadeo lento %}
     private static final Object[][] MOODS = {
-        {"auto", 1.6f, 0f, 3.5f, 7f, 4.0f, 4f, 2f}, {"traviesa", 2.6f, 0.7f, 2.2f, 4.5f, 3.8f, 6f, 3f},
-        {"intensa", 1.1f, 0f, 4f, 8f, 4.8f, 3.5f, 1.5f}, {"tierna", 2.0f, 1.3f, 4f, 7f, 4.4f, 4f, 1.5f},
-        {"sarcastica", 1.8f, -0.8f, 2.5f, 6f, 4.0f, 4f, 2f}, {"misteriosa", 0.9f, 0f, 5f, 9f, 5.0f, 3f, 1f},
-        {"celosa", 1.4f, -0.4f, 2f, 4f, 3.4f, 4.5f, 2f}, {"mandona", 0.9f, 0f, 4f, 8f, 4.2f, 3.5f, -2f},
-        {"chismosa", 2.3f, 0f, 1.8f, 3.8f, 3.8f, 5f, 2.5f},
+        {"auto", 3.0f, 0f, 2.6f, 5.5f, 4.0f, 1.0f, 3f, 1.0f, 6f}, {"traviesa", 3.8f, 0.8f, 1.8f, 4.0f, 3.8f, 1.2f, 4f, 1.2f, 4f},
+        {"intensa", 2.2f, 0f, 3.2f, 6.5f, 4.8f, 0.8f, 2.5f, 1.0f, 10f}, {"tierna", 3.2f, 1.4f, 3.0f, 6.0f, 4.4f, 0.9f, 2.5f, 0.85f, 35f},
+        {"sarcastica", 3.0f, -0.9f, 2.0f, 5.0f, 4.0f, 1.0f, 3f, 1.0f, 8f}, {"misteriosa", 1.8f, 0f, 4.0f, 8.0f, 5.0f, 0.7f, 1.5f, 0.6f, 40f},
+        {"celosa", 2.6f, -0.5f, 1.6f, 3.6f, 3.4f, 1.1f, 3f, 1.1f, 4f}, {"mandona", 1.8f, 0f, 3.5f, 7.0f, 4.2f, 0.8f, -2.5f, 0.8f, 6f},
+        {"chismosa", 3.6f, 0f, 1.5f, 3.4f, 3.8f, 1.2f, 3.5f, 1.25f, 4f},
     };
     private Object[] mood = MOODS[0];
     public void setMood(String id) { for (Object[] m : MOODS) if (m[0].equals(id)) { mood = m; return; } mood = MOODS[0]; }
+    public String mood() { return (String) mood[0]; }
     private BooleanSupplier talk; public void setTalk(BooleanSupplier t) { talk = t; }
     private boolean particles; public void setParticles(boolean p) { particles = p; parts.clear(); invalidate(); }
+    private float motionMul = 1f;
+    /** 0 suave, 1 normal, 2 vivo */
+    public void setMotion(int level) { motionMul = level <= 0 ? 0.6f : level >= 2 ? 1.45f : 1f; }
     // estado de la animación
-    private float tilt, tiltV, tiltT, nod, nodV, nodT, hairA, hairV, breathPh, pendPh, jaw, jawT; private long nextLook, nextJaw;
+    private float tiltF, tiltFV, nodF, nodFV, breathPh, jaw, jawT; private long nextJaw;
+    private float lookFrom, lookTo, nodFrom, nodTo, lookStart, lookDur = 1f, nextLookT, tNow, lastEvent, nextBored = 32f, nextShrug = 18f;
+    private float armS, armSV;
+    private final float[][] hx = new float[2][3], hy = new float[2][3], hvx = new float[2][3], hvy = new float[2][3];
     private final Matrix headM = new Matrix(); private final Paint pLid = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private static float f(Object o) { return (Float) o; }
+
+    // ================= gestos (un tiro, entran y salen suave) =================
+    private static final class G { String id; float t0, dur, side; }
+    private final List<G> gs = new ArrayList<>();
+    private static float dur(String id) {
+        switch (id) { case "atencion": return 1.6f; case "risa": return 1.9f; case "coqueta": return 3.2f; case "celosa": return 2.2f; case "triste": return 3.0f;
+            case "reaccion": return 1.0f; case "tap_cabeza": return 1.1f; case "tap_pelo": return 1.4f; case "tap_cuerpo": return 1.3f; case "mirar": return 4.2f;
+            case "estirarse": return 3.0f; case "hombros": return 1.3f; default: return 1.2f; }
+    }
+    public void gesture(String id) { gesture(id, rnd.nextBoolean() ? 1f : -1f); }
+    public void gesture(String id, float side) {
+        if (!animate || !rigOk) return;
+        for (int i = gs.size() - 1; i >= 0; i--) if (gs.get(i).id.equals(id)) gs.remove(i);
+        while (gs.size() > 3) gs.remove(0);
+        G g = new G(); g.id = id; g.t0 = tNow; g.dur = dur(id); g.side = side; gs.add(g); lastEvent = tNow;
+        if (id.equals("tap_cabeza") || id.equals("tap_cuerpo") || id.equals("celosa")) { blinkAt = -1; nextBlink = (long) (tNow * 1000) + 60; }
+        if (id.equals("tap_pelo")) { int sd = side < 0 ? 0 : 1; hvx[sd][2] += 260f * (sd == 0 ? -1 : 1); hvx[sd][1] += 140f * (sd == 0 ? -1 : 1); hvy[sd][2] -= 60f; }
+        invalidate();
+    }
+    /** Toque sobre Kira (coords de pantalla). Regresa false si tocaste el fondo. */
+    public boolean tap(float sx, float sy) {
+        if (!rigOk || !animate || s == 0) return false;
+        float lx = (sx - ox) / s, ly = (sy - oy) / s - LAYER_Y;
+        if (lx < 0 || ly < 0 || lx >= kira.getWidth() || ly >= kira.getHeight()) return false;
+        if (((kira.getPixel((int) lx, (int) ly) >>> 24) & 0xFF) < 90) return false;
+        int k = Math.round(lx / kira.getWidth() * cols), j = Math.round(ly / kira.getHeight() * rows), i = j * (cols + 1) + k;
+        float side = lx < px ? -1f : 1f;
+        if (wHead[i] > 0.5f) gesture("tap_cabeza", side); else if (wHair[i] > 0.35f) gesture("tap_pelo", side); else gesture("tap_cuerpo", side);
+        return true;
+    }
+    private static float ss(float a, float b, float x) { float t = Math.max(0f, Math.min(1f, (x - a) / (b - a))); return t * t * (3 - 2 * t); }
+    private static float env(float u, float a, float b) { return ss(0f, a, u) * (1f - ss(b, 1f, u)); }
+    private static float bump(float u, float a, float b) { return ss(a, a + 0.12f, u) * (1f - ss(b - 0.12f, b, u)); }
+    private float gTilt, gNod, gHdx, gShrug, gLean, gHip, gJaw;
+    private void gestures(float t) {
+        gTilt = gNod = gHdx = gShrug = gLean = gHip = gJaw = 0f;
+        float E = f(mood[8]) * motionMul;
+        for (int i = gs.size() - 1; i >= 0; i--) {
+            G g = gs.get(i); float tl = t - g.t0, u = tl / g.dur;
+            if (u >= 1f) { gs.remove(i); continue; } if (u < 0) continue;
+            float sd = g.side, e, PI = (float) Math.PI;
+            switch (g.id) {
+                case "atencion": e = env(u, .25f, .6f); gNod += 6f * e; gTilt += 2.2f * e * sd; gShrug += 2.5f * (float) Math.sin(PI * u); break;
+                case "risa": { e = env(u, .1f, .55f); float b = Math.abs((float) Math.sin(2 * PI * 5.2f * tl)) * (1f - u);
+                    gShrug += 6f * b * e; gNod += -2.5f * e + 2.5f * b * e; gTilt += -1.8f * e * sd; gJaw = Math.max(gJaw, (0.3f + 0.7f * b) * e); gHip += 2f * (float) Math.sin(2 * PI * 2.6f * tl) * e; break; }
+                case "coqueta": e = env(u, .3f, .6f); gTilt += 4.5f * e * sd; gHip += 7f * (float) Math.sin(2 * PI * u) * e; gLean += -0.7f * (float) Math.sin(2 * PI * u) * e; gNod += 2.5f * e; break;
+                case "celosa": e = env(u, .07f, .72f); gTilt += -5.5f * e * sd; gHdx += -11f * e * sd; gShrug += 3f * e; gNod += -2f * e; break;
+                case "triste": e = env(u, .35f, .65f); gNod += 11f * e; gTilt += 2.2f * e * sd; gShrug += -3f * e; gLean += 0.2f * e; break;
+                case "reaccion": e = (float) Math.sin(PI * u); gNod += -4f * e; gShrug += 3f * e; break;
+                case "tap_cabeza": e = ss(0f, .07f, u) * (1f - ss(.2f, 1f, u)); gShrug += 7f * e; gTilt += -2.5f * e * sd; gNod += -4f * e; break;
+                case "tap_pelo": e = env(u, .15f, .5f); gTilt += 2.5f * e * sd; break;
+                case "tap_cuerpo": e = ss(0f, .07f, u) * (1f - ss(.2f, 1f, u)); gShrug += 5f * e; gHip += 4f * (float) Math.sin(2 * PI * 1.5f * u) * env(u, .1f, .5f); gTilt += 1.8f * env(u, .15f, .5f) * sd; break;
+                case "mirar": { float a = bump(u, .05f, .45f), b = bump(u, .5f, .95f); gTilt += 3.6f * sd * (a - b); gHdx += 5f * sd * (a - b); break; }
+                case "estirarse": e = env(u, .4f, .6f); gShrug += 10f * e; gNod += -5f * e; gTilt += 1.5f * (float) Math.sin(PI * u) * sd; gLean += 0.3f * (float) Math.sin(2 * PI * u); break;
+                case "hombros": e = (float) Math.sin(PI * u); gShrug += 6f * e * e; break;
+            }
+        }
+        gTilt *= E; gNod *= E; gHdx *= E; gShrug *= E; gLean *= E; gHip *= E;
+    }
+
     /** Solo en la build de prueba (TEST=1 la prende): graba cuadros exactos a 30 fps para el video demo. */
     public static boolean DEMO = false;
     private long fakeNow = -1; private boolean fakeTalk;
-    public void renderDemo(java.io.File dir, int frames, float talkFrom, float talkTo, Runnable done) {
+    /** script: "seg:accion[:a[:b]];..." acciones: gesto (con lado opcional), tap (x,y en fracción de pantalla), talk_on, talk_off, mood */
+    public void renderDemo(java.io.File dir, int frames, String script, Runnable done) {
         int w = getWidth(), h = getHeight(); if (w == 0) return; dir.mkdirs();
         final Bitmap big = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); final Canvas bc = new Canvas(big);
         final boolean wasRunning = running; running = false; long base = SystemClock.uptimeMillis(); lastFrame = 0;
+        final String[] ev = script == null || script.isEmpty() ? new String[0] : script.split(";"); final boolean[] used = new boolean[ev.length];
         final int[] i = {0};
         Runnable step = new Runnable() { @Override public void run() {
             if (i[0] >= frames) { fakeNow = -1; running = wasRunning; lastFrame = 0; big.recycle(); if (running) postInvalidateOnAnimation(); if (done != null) done.run(); return; }
-            float ts = i[0] / 30f; fakeNow = base + (long) (ts * 1000); fakeTalk = ts >= talkFrom && ts < talkTo;
+            float ts = i[0] / 30f; fakeNow = base + (long) (ts * 1000);
             if (i[0] == 0) lastFrame = fakeNow - 33;
+            for (int k = 0; k < ev.length; k++) { if (used[k]) continue; String[] p = ev[k].split(":"); if (Float.parseFloat(p[0]) > ts) continue; used[k] = true;
+                tNow = (fakeNow - t0) / 1000f;
+                switch (p[1]) { case "talk_on": fakeTalk = true; break; case "talk_off": fakeTalk = false; break; case "mood": setMood(p[2]); break;
+                    case "tap": android.util.Log.i("KiraDemo", "tap " + p[2] + "," + p[3] + " -> " + tap(Float.parseFloat(p[2]) * getWidth(), Float.parseFloat(p[3]) * getHeight())); break;
+                    default: if (p.length > 2) gesture(p[1], Float.parseFloat(p[2])); else gesture(p[1]); } }
             draw(bc);
             Bitmap sm = Bitmap.createScaledBitmap(big, w / 2, h / 2, true);
             try (java.io.FileOutputStream fo = new java.io.FileOutputStream(new java.io.File(dir, String.format(java.util.Locale.US, "f%04d.jpg", i[0])))) { sm.compress(Bitmap.CompressFormat.JPEG, 92, fo); } catch (Exception ignored) { }
@@ -121,6 +199,7 @@ public class Stage extends View {
         } };
         post(step);
     }
+
     public void setTheme(String id) { if (th == theme(id) && bgCache != null) return; th = theme(id); parts.clear(); if (bgCache != null) { bgCache.recycle(); bgCache = null; } if (still != null) { still.recycle(); still = null; } invalidate(); }
     public void setAnimate(boolean a) { if (a != animate) { animate = a; invalidate(); if (a && running) postInvalidateOnAnimation(); } }
     public void setBusy(boolean b) { busy = b; }
@@ -178,53 +257,102 @@ public class Stage extends View {
         // ---- fondo QUIETO (el tema no se mueve) ----
         c.drawBitmap(bgCache, null, new RectF(0, 0, w, h), pBmp);
         if (particles) ambient(c, dt, w, h, true);
+        tNow = t;
         float tm = t * 1000f;
         boolean talking = fakeNow >= 0 ? fakeTalk : (talk != null && talk.getAsBoolean());
-        float liv = 1f + 0.15f * excite;
-        // ---- cabeza: mira a otro lado de vez en cuando (resorte suave) ----
-        if (tm > nextLook) {
-            float amp = f(mood[1]), bias = f(mood[2]);
-            float side = rnd.nextBoolean() ? 1f : -1f;
-            tiltT = (bias * side * (rnd.nextInt(3) == 0 ? -1 : 1)) + (rnd.nextFloat() * 2f - 1f) * amp;
-            tiltT = Math.max(-amp - Math.abs(bias), Math.min(amp + Math.abs(bias), tiltT));
-            nodT = (rnd.nextFloat() * 2f - 1f) * Math.abs(f(mood[7])) + (f(mood[7]) < 0 ? f(mood[7]) : 0);
-            float lo = f(mood[3]), hi = f(mood[4]); if (busy) { lo *= 0.7f; hi *= 0.7f; }
-            nextLook = (long) (tm + 1000f * (lo + rnd.nextFloat() * (hi - lo)));
+        float M = motionMul, liv = 1f + 0.15f * excite;
+        // ---- mirada/cabeza en reposo: va a un punto con easing, se queda (pausa) y luego a otro ----
+        if (t >= nextLookT) {
+            float amp = Math.min(4.5f, f(mood[1]) * M), bias = f(mood[2]) * M;
+            float cur = lookFrom + (lookTo - lookFrom) * easeIO(Math.min(1f, (t - lookStart) / lookDur));
+            float curN = nodFrom + (nodTo - nodFrom) * easeIO(Math.min(1f, (t - lookStart) / lookDur));
+            lookFrom = cur; nodFrom = curN;
+            boolean center = rnd.nextInt(4) == 0;
+            lookTo = center ? bias * 0.5f : (rnd.nextFloat() * 2f - 1f) * amp + bias * (rnd.nextBoolean() ? 1 : -1) * 0.6f;
+            lookTo = Math.max(-amp - Math.abs(bias), Math.min(amp + Math.abs(bias), lookTo));
+            float na = f(mood[7]) * M; nodTo = (rnd.nextFloat() * 2f - 1f) * Math.abs(na) * 0.8f + (na < 0 ? na * 0.6f : 0f);
+            lookStart = t; lookDur = 0.9f + rnd.nextFloat() * 0.9f;
+            float lo = f(mood[3]), hi = f(mood[4]); if (busy) { lo *= 0.75f; hi *= 0.75f; }
+            float hold = lo + rnd.nextFloat() * (hi - lo); if (rnd.nextInt(4) == 0) hold *= 1.6f; // pausas de vez en cuando
+            nextLookT = t + lookDur + hold;
         }
-        float wob = 0.18f * (float) Math.sin(t * 2 * Math.PI / 5.3) + 0.1f * (float) Math.sin(t * 2 * Math.PI / 2.9 + 1.3);
-        float k1 = 7f, d1 = 2f * (float) Math.sqrt(k1) * 1.05f;           // casi críticamente amortiguado
-        tiltV += ((tiltT * liv + wob) - tilt) * k1 * dt - tiltV * d1 * dt; tilt += tiltV * dt;
-        nodV += (nodT - nod) * k1 * dt - nodV * d1 * dt; nod += nodV * dt;
-        float k2 = 3.2f, d2 = 2f * (float) Math.sqrt(k2) * 0.32f;          // pelo: más flojo, con rebote
-        hairV += (tilt - hairA) * k2 * dt - hairV * d2 * dt; hairA += hairV * dt;
-        // ---- respiración (4 s aprox) ----
+        float lu = easeIO(Math.min(1f, (t - lookStart) / lookDur));
+        float idleTilt = lookFrom + (lookTo - lookFrom) * lu, idleNod = nodFrom + (nodTo - nodFrom) * lu;
+        float wob = M * (0.22f * (float) Math.sin(t * 2 * Math.PI / 5.3) + 0.12f * (float) Math.sin(t * 2 * Math.PI / 2.9 + 1.3));
+        // gestos de aburrida / hombros de vez en cuando
+        if (!busy && !talking && gs.isEmpty()) {
+            if (t - lastEvent > nextBored) { gesture(rnd.nextBoolean() ? "mirar" : "estirarse"); nextBored = 30f + rnd.nextFloat() * 20f; }
+            else if (t > nextShrug) { gesture("hombros"); nextShrug = t + 14f + rnd.nextFloat() * 14f; }
+        } else if (t > nextShrug) nextShrug = t + 8f;
+        gestures(t);
+        // suavizado final (resorte crítico) para que nada brinque
+        float k1 = 90f, d1 = 2f * (float) Math.sqrt(k1);
+        float tiltT = (idleTilt * liv + wob + gTilt), nodTg = idleNod + gNod;
+        tiltFV += (tiltT - tiltF) * k1 * dt - tiltFV * d1 * dt; tiltF += tiltFV * dt;
+        nodFV += (nodTg - nodF) * k1 * dt - nodFV * d1 * dt; nodF += nodFV * dt;
+        float tilt = tiltF, nod = nodF, hdx = gHdx;
+        // ---- respiración (~4 s), cadera que se recarga, torso que compensa ----
         float per = f(mood[5]) - 0.6f * excite; breathPh += dt * (float) (2 * Math.PI) / per; if (breathPh > 1000) breathPh -= (float) (2 * Math.PI * 100);
-        float br = 0.5f - 0.5f * (float) Math.cos(breathPh);            // 0 exhala .. 1 inhala
+        float br = 0.5f - 0.5f * (float) Math.cos(breathPh);
         float riseAmt = (mood[0].equals("intensa") ? 6f : 4.5f) * br;
-        pendPh += dt * (float) (2 * Math.PI) / 3.4f;
+        float hipShift = 3.2f * M * (float) Math.sin(t * 2 * Math.PI / 9.5) + gHip;
+        float lean = -0.28f * M * (float) Math.sin(t * 2 * Math.PI / 9.5 + 0.5) + gLean;
+        float shrugPx = gShrug;
+        // brazos: siguen a la cadera con retraso (movimiento secundario)
+        float ka = 14f, da = 2f * (float) Math.sqrt(ka) * 0.45f;
+        armSV += (hipShift - armS) * ka * dt - armSV * da * dt; armS += armSV * dt;
+        float armLag = Math.max(-6f, Math.min(6f, (armS - hipShift) * 0.9f + 1.2f * M * (float) Math.sin(t * 2 * Math.PI / 4.3)));
         // ---- boca ----
         if (talking) { if (tm > nextJaw) { jawT = 0.25f + rnd.nextFloat() * 0.75f; if (rnd.nextInt(6) == 0) jawT = 0f; nextJaw = (long) (tm + 85 + rnd.nextInt(90)); } }
         else if (busy) { if (tm > nextJaw) { jawT = rnd.nextInt(3) == 0 ? 0.2f + rnd.nextFloat() * 0.25f : 0f; nextJaw = (long) (tm + 250 + rnd.nextInt(450)); } }
         else jawT = 0f;
+        jawT = Math.max(jawT, gJaw);
         jaw += (jawT - jaw) * Math.min(1f, dt * 22f);
         float jawPx = 5.5f * jaw;
-        // ---- malla ----
+        // ---- transformaciones ----
+        float lr = (float) Math.toRadians(lean), lc = (float) Math.cos(lr), ls = (float) Math.sin(lr);
         float tr = (float) Math.toRadians(tilt), cs = (float) Math.cos(tr), sn = (float) Math.sin(tr);
-        float hth = (float) Math.toRadians(hairA), pend = f(mood[6]) * liv, ps = (float) Math.sin(pendPh), ps2 = (float) Math.sin(pendPh * 0.77f + 1.9f);
+        float pTx = lc * (px - HIPX) - ls * (py - HIPY) + HIPX, pTy = ls * (px - HIPX) + lc * (py - HIPY) + HIPY - riseAmt - shrugPx;
         float chestK = 0.006f * br;
+        // ---- pelo: cadena de resortes por coleta (raíz pegada a la cabeza, puntas con retraso) ----
+        float wind = f(mood[6]) * M;
+        int sub = dt > 0.034f ? 3 : 2; float sdt = dt / sub;
+        for (int sd = 0; sd < 2; sd++) {
+            float rx0 = ROOTS[sd][0], ry0 = ROOTS[sd][1];
+            float bx = lc * (rx0 - HIPX) - ls * (ry0 - HIPY) + HIPX, by = ls * (rx0 - HIPX) + lc * (ry0 - HIPY) + HIPY - riseAmt - shrugPx;
+            float hx0 = cs * (bx - pTx) - sn * (by - pTy) + pTx + hdx, hy0 = sn * (bx - pTx) + cs * (by - pTy) + pTy + nod;
+            hx[sd][0] = hx0 - rx0; hy[sd][0] = hy0 - ry0;
+            float wf = wind * 2.2f * (float) Math.sin(t * 2 * Math.PI / 3.4 + sd * 1.9) + wind * 1.1f * (float) Math.sin(t * 2 * Math.PI / 1.9 + sd);
+            for (int st = 0; st < sub; st++) for (int q = 1; q < 3; q++) {
+                float fx = q == 1 ? 0.7f : 0.62f, fy = q == 1 ? 0.92f : 0.9f, k = q == 1 ? 30f : 22f, cdm = q == 1 ? 3.6f : 2.8f;
+                float txq = hx[sd][q - 1] * fx + (q == 2 ? wf : 0f), tyq = hy[sd][q - 1] * fy;
+                hvx[sd][q] += ((txq - hx[sd][q]) * k - hvx[sd][q] * cdm) * sdt; hvy[sd][q] += ((tyq - hy[sd][q]) * k - hvy[sd][q] * cdm) * sdt;
+                hx[sd][q] += hvx[sd][q] * sdt; hy[sd][q] += hvy[sd][q] * sdt;
+                hx[sd][q] = Math.max(-28f, Math.min(28f, hx[sd][q])); hy[sd][q] = Math.max(-16f, Math.min(16f, hy[sd][q]));
+            }
+        }
+        // ---- malla ----
         if (rigOk) {
+            int stride = cols + 1;
             for (int i = 0, n = rx.length; i < n; i++) {
-                float x = rx[i], y = ry[i], dx = 0, dy = 0;
+                float x = rx[i], y = ry[i];
+                float wt = wTorso[i];
+                float bxv = x, byv = y;
+                if (wt > 0) { float ux = x - HIPX, uy = y - HIPY; bxv += wt * (lc * ux - ls * uy - ux); byv += wt * (ls * ux + lc * uy - uy); }
+                bxv += wHip[i] * hipShift + wArm[i] * armLag;
+                float wc = wChest[i]; if (wc > 0) { bxv += wc * (x - 540f) * chestK; byv -= wc * 1.2f * br; }
+                byv -= wRise[i] * riseAmt + wShrug[i] * shrugPx;
                 float wh = wHead[i];
-                if (wh > 0) { float ux = x - px, uy = y - py; dx += wh * (cs * ux - sn * uy - ux); dy += wh * (sn * ux + cs * uy - uy + nod); }
+                if (wh > 0) { float ux = bxv - pTx, uy = byv - pTy; bxv += wh * (cs * ux - sn * uy + pTx + hdx - bxv); byv += wh * (sn * ux + cs * uy + pTy + nod - byv); }
+                float wj = wJaw[i]; if (wj > 0) byv += wj * jawPx;
                 float wr = wHair[i];
-                if (wr > 0) { float L = hLen[i], L15 = L * (float) Math.sqrt(L);
-                    dx += wr * (hth * (py - 230f) * (1f - 0.5f * L) + pend * L15 * (x < px ? ps : ps2));
-                    dy += wr * (sn * (x - px) * 0.25f * (1f - L)); }
-                float wc = wChest[i]; if (wc > 0) { dx += wc * (x - 540f) * chestK; dy -= wc * 1.2f * br; }
-                dy -= wRise[i] * riseAmt;
-                float wj = wJaw[i]; if (wj > 0) dy += wj * jawPx;
-                verts[2 * i] = x + dx; verts[2 * i + 1] = y + dy;
+                if (wr > 0) { int sd = x < px ? 0 : 1; float L = hLen[i], ox2, oy2;
+                    if (L < 0.5f) { float a = L / 0.5f; ox2 = hx[sd][0] + (hx[sd][1] - hx[sd][0]) * a; oy2 = hy[sd][0] + (hy[sd][1] - hy[sd][0]) * a; }
+                    else { float a = (L - 0.5f) / 0.5f; ox2 = hx[sd][1] + (hx[sd][2] - hx[sd][1]) * a; oy2 = hy[sd][1] + (hy[sd][2] - hy[sd][1]) * a; }
+                    bxv = bxv * (1f - wr) + (x + ox2) * wr; byv = byv * (1f - wr) + (y + oy2) * wr; }
+                int col = i % stride;
+                if (col == 0 || col == cols) bxv = x + Math.max(-2f, Math.min(2f, bxv - x));   // orillas fijas: no se ve el corte
+                verts[2 * i] = bxv; verts[2 * i + 1] = byv;
             }
         }
         c.save();
@@ -232,12 +360,14 @@ public class Stage extends View {
         if (kira != null) { if (rigOk) c.drawBitmapMesh(kira, cols, rows, verts, 0, null, 0, pBmp); else c.drawBitmap(kira, 0, 0, pBmp); }
         // ---- ojos (van pegados a la cabeza: misma transformación rígida) ----
         float blink = 0f;
-        if (blinkAt < 0 && tm > nextBlink) { blinkAt = (long) tm; nextBlink = (long) tm + 2000 + rnd.nextInt(4000); if (rnd.nextInt(5) == 0) doubleAt = (long) tm + 330; }
-        if (blinkAt < 0 && doubleAt > 0 && tm > doubleAt) { blinkAt = (long) tm; doubleAt = -1; }
-        if (blinkAt >= 0) { float e = tm - blinkAt; // cierra 75 ms, se queda 45, abre 120
-            if (e < 75) blink = e / 75f; else if (e < 120) blink = 1f; else if (e < 240) blink = 1f - (e - 120) / 120f; else { blinkAt = -1; blink = 0f; }
+        if (blinkAt < 0 && tm > nextBlink) { blinkAt = (long) tm; sleepy = rnd.nextFloat() * 100f < f(mood[9]);
+            nextBlink = (long) tm + (sleepy ? 3000 : 2000) + rnd.nextInt(4000); if (!sleepy && rnd.nextInt(5) == 0) doubleAt = (long) tm + 330; }
+        if (blinkAt < 0 && doubleAt > 0 && tm > doubleAt) { blinkAt = (long) tm; doubleAt = -1; sleepy = false; }
+        if (blinkAt >= 0) { float e = tm - blinkAt;
+            float c1 = sleepy ? 230 : 75, c2 = sleepy ? 520 : 120, c3 = sleepy ? 950 : 240;  // cierra, se queda, abre
+            if (e < c1) blink = e / c1; else if (e < c2) blink = 1f; else if (e < c3) blink = 1f - (e - c2) / (c3 - c2); else { blinkAt = -1; blink = 0f; }
             blink = blink * blink * (3 - 2 * blink); }
-        headM.reset(); headM.setRotate(tilt, px, py); headM.postTranslate(0, nod - riseAmt);
+        headM.reset(); headM.setRotate(lean, HIPX, HIPY); headM.postTranslate(0, -riseAmt - shrugPx); headM.postRotate(tilt, pTx, pTy); headM.postTranslate(hdx, nod);
         c.save(); c.concat(headM);
         float glow = 0.22f + 0.14f * (float) (0.5 + 0.5 * Math.sin(t * Math.PI * 2 / (2.8f - excite * 1.2f))) + 0.25f * excite;
         int acc = (int) th[4];
@@ -259,6 +389,8 @@ public class Stage extends View {
         drawBursts(c, dt);
         if (running) postInvalidateOnAnimation();
     }
+    private boolean sleepy;
+    private static float easeIO(float u) { return 0.5f - 0.5f * (float) Math.cos(Math.PI * Math.max(0f, Math.min(1f, u))); }
     private void drawBursts(Canvas c, float dt) {
         for (int i = bursts.size() - 1; i >= 0; i--) {
             P p = bursts.get(i); p.age += dt; if (p.age < 0) continue;

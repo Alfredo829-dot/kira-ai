@@ -73,6 +73,21 @@ public class SettingsActivity extends Screen {
         sw("💬 Kira te escribe sola (saludo al regresar y si te quedas callado 4 min)", "kira_first", true, false);
         sw("🧠 Modo multiagente (planea → responde → revisa)", "multi", false, false);
 
+        // ---------- movimiento ----------
+        body.addView(Ui.title(this, "💃 Movimiento de Kira"));
+        sw("✨ Kira viva (se mueve, parpadea, reacciona)", "anim", true, false);
+        final String[] lv = {"suave", "normal", "vivo"};
+        TextView ml = Ui.text(this, "", 14, Color.WHITE); body.addView(ml, Ui.lpm(this, -1, -2, 8));
+        SeekBar mv = new SeekBar(this); mv.setMax(2); mv.setProgress(Math.max(0, Math.min(2, p.num("motion", 1))));
+        ml.setText("Movimiento: " + lv[mv.getProgress()]);
+        mv.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int v, boolean u) { ml.setText("Movimiento: " + lv[v]); }
+            @Override public void onStartTrackingTouch(SeekBar sb) { }
+            @Override public void onStopTrackingTouch(SeekBar sb) { p.put("motion", sb.getProgress()); }
+        });
+        body.addView(mv, Ui.lp(-1, -2));
+        note("Tócala en el chat (donde no hay mensajes) o en ⋮ → 👀 Ver a Kira: reacciona distinto si le tocas la cabeza, el pelo o el cuerpo.");
+
         // ---------- voz ----------
         body.addView(Ui.title(this, "🔊 Voz"));
         sw("🔊 Leer todas sus respuestas en voz alta", "voice", false, false);

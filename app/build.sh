@@ -2,7 +2,7 @@
 # Kira AI (com.kiraai.app): aapt2 + javac + d8 + zipalign + apksigner, sin Gradle.
 set -euo pipefail
 cd "$(dirname "$0")"
-VER=${VER:-1.2.0}; CODE=${CODE:-3}
+VER=${VER:-1.3.0}; CODE=${CODE:-4}
 TC=/workspace/panel-cel/toolchain
 export JAVA_HOME=$TC/jdk-17.0.20.1+1; export PATH=$JAVA_HOME/bin:$PATH
 BT=$TC/sdk/build-tools/36.0.0; AJ=$TC/sdk/platforms/android-36/android.jar

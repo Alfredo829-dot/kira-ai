@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
     }
     private void build() {
         root = new FrameLayout(this); root.setBackgroundColor(Ui.BG);
-        stage = new Stage(this); stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true)); stage.setParticles(prefs.flag("particles", false)); stage.setMood(prefs.mood()); stage.setTalk(() -> voice != null && voice.speaking);
+        stage = new Stage(this); stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true)); stage.setParticles(prefs.flag("particles", false)); stage.setMood(prefs.mood()); stage.setMotion(prefs.num("motion", 1)); stage.setTalk(() -> voice != null && voice.speaking);
         root.addView(stage, new FrameLayout.LayoutParams(-1, -1));
         content = Ui.col(this); root.addView(content, new FrameLayout.LayoutParams(-1, -1));
 
@@ -146,6 +146,15 @@ public class MainActivity extends Activity {
 
         // ---- mensajes ----
         sv = new ScrollView(this); sv.setFillViewport(true); sv.setVerticalScrollBarEnabled(false); sv.setClipToPadding(false);
+        final android.view.GestureDetector gd = new android.view.GestureDetector(this, new android.view.GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onSingleTapUp(android.view.MotionEvent e) {
+                float y = e.getY() + sv.getScrollY() - list.getTop();
+                for (int i = 0; i < list.getChildCount(); i++) { View ch = list.getChildAt(i); if (y >= ch.getTop() && y <= ch.getBottom() && e.getX() >= ch.getLeft() + list.getLeft() && e.getX() <= ch.getRight() + list.getLeft()) {
+                    if (ch instanceof ViewGroup && ((ViewGroup) ch).getChildCount() > 0) { View b0 = ((ViewGroup) ch).getChildAt(0); float bx = e.getX() - list.getLeft() - ch.getLeft(); if (bx < b0.getLeft() || bx > b0.getRight()) continue; }
+                    return false; } }
+                int[] a = new int[2], b = new int[2]; sv.getLocationOnScreen(a); stage.getLocationOnScreen(b);
+                stage.tap(e.getX() + a[0] - b[0], e.getY() + a[1] - b[1]); return false; } });
+        sv.setOnTouchListener((v, ev) -> { gd.onTouchEvent(ev); return false; });
         list = Ui.col(this); list.setPadding(Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8), Ui.dp(this, 8));
         sv.addView(list, new FrameLayout.LayoutParams(-1, -2));
         content.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
@@ -307,7 +316,7 @@ public class MainActivity extends Activity {
             LinearLayout er = Ui.row(this);
             for (String r : REACTIONS) {
                 TextView t = Ui.text(this, r, 26, Color.WHITE); t.setPadding(Ui.dp(this, 7), Ui.dp(this, 4), Ui.dp(this, 7), Ui.dp(this, 4));
-                t.setOnClickListener(v -> { pw.dismiss(); setReaction(it, r.equals(it.reac) ? null : r); if (it.role.equals("assistant")) stage.burst(r, 6); });
+                t.setOnClickListener(v -> { pw.dismiss(); setReaction(it, r.equals(it.reac) ? null : r); if (it.role.equals("assistant")) { stage.burst(r, 6); stage.gesture("reaccion"); } });
                 er.addView(t);
             }
             box.addView(er);
@@ -376,7 +385,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume(); resumed = true; live = this;
         int v = prefs.raw().getInt("chat_ver", 0); if (v != chatVer) { chatVer = v; load(); }
-        stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true)); stage.setParticles(prefs.flag("particles", false)); stage.setMood(prefs.mood()); stage.setRunning(true);
+        stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true)); stage.setParticles(prefs.flag("particles", false)); stage.setMood(prefs.mood()); stage.setMotion(prefs.num("motion", 1)); stage.setRunning(true);
         Actions.inAppConfirmer = this::confirmCard;
         Actions.reporter = m -> h.post(() -> sys(m));
         for (String m : KiraLog.drain()) sys(m);
@@ -432,16 +441,17 @@ public class MainActivity extends Activity {
     private void demoIfAsked(Intent in) {
         if (!Stage.DEMO || in == null || !in.hasExtra("demo")) return;
         showcase(true);
-        h.postDelayed(() -> stage.renderDemo(new java.io.File(getExternalFilesDir(null), "demo"), in.getIntExtra("demo", 240), 3.5f, 6.5f, () -> toast("demo listo")), 1500);
+        h.postDelayed(() -> stage.renderDemo(new java.io.File(getExternalFilesDir(null), "demo"), in.getIntExtra("demo", 240), in.getStringExtra("script"), () -> toast("demo listo")), 1500);
     }
     @Override public void onBackPressed() { if (catcher != null && catcher.getParent() != null) { showcase(false); return; } super.onBackPressed(); }
     private void showcase(boolean on) {
         if (on) {
             View f = getCurrentFocus(); if (f != null) ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(f.getWindowToken(), 0);
             content.animate().alpha(0f).setDuration(350).withEndAction(() -> content.setVisibility(View.INVISIBLE)).start();
-            if (catcher == null) { catcher = new View(this); catcher.setOnClickListener(v -> showcase(false)); }
+            if (catcher == null) { catcher = new View(this);
+                catcher.setOnTouchListener((v, ev) -> { if (ev.getAction() == android.view.MotionEvent.ACTION_UP) { if (!stage.tap(ev.getX(), ev.getY())) showcase(false); } return true; }); }
             if (catcher.getParent() == null) root.addView(catcher, new FrameLayout.LayoutParams(-1, -1));
-            toast("👀 Toca la pantalla pa volver al chat");
+            toast("👀 Tócala pa ver cómo reacciona · toca el fondo pa volver");
         } else {
             if (catcher != null && catcher.getParent() != null) root.removeView(catcher);
             content.setVisibility(View.VISIBLE); content.animate().alpha(1f).setDuration(300).start();
@@ -488,7 +498,7 @@ public class MainActivity extends Activity {
         String[] labels = new String[Brain.MOODS.length]; int cur = 0;
         for (int i = 0; i < labels.length; i++) { labels[i] = Brain.MOODS[i][2] + "  " + Brain.MOODS[i][1]; if (Brain.MOODS[i][0].equals(prefs.mood())) cur = i; }
         new AlertDialog.Builder(this).setTitle("🎭 ¿Cómo quieres a Kira hoy?").setSingleChoiceItems(labels, cur, (d, w) -> {
-            d.dismiss(); prefs.put("mood", Brain.MOODS[w][0]); stage.setMood(Brain.MOODS[w][0]); refreshStatus(); stage.burst(Brain.MOODS[w][2], 8);
+            d.dismiss(); prefs.put("mood", Brain.MOODS[w][0]); stage.setMood(Brain.MOODS[w][0]); stage.gesture(Brain.MOODS[w][0].equals("celosa") ? "celosa" : Brain.MOODS[w][0].equals("tierna") || Brain.MOODS[w][0].equals("misteriosa") ? "coqueta" : "risa"); refreshStatus(); stage.burst(Brain.MOODS[w][2], 8);
             if (!Brain.MOODS[w][0].equals("auto")) kiraStarts("Él te acaba de cambiar el humor a: " + Brain.MOODS[w][1] + ". Mándale UN mensaje corto ya con ese humor, sin decir que te lo cambió.");
         }).show();
     }
@@ -625,7 +635,7 @@ public class MainActivity extends Activity {
             try {
                 for (int tries = 0; tries < 3 && !f.exists(); tries++) {
                     HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(20000); c.setReadTimeout(90000);
-                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) KiraAI/1.2"); c.setRequestProperty("Accept", "image/*");
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) KiraAI/1.3"); c.setRequestProperty("Accept", "image/*");
                     int code = c.getResponseCode();
                     android.util.Log.i("KiraImg", "pollinations " + code);
                     if (code == 200) { File tmp = new File(f.getPath() + ".part"); try (InputStream is = c.getInputStream(); FileOutputStream fo = new FileOutputStream(tmp)) { byte[] b = new byte[16384]; int n; while ((n = is.read(b)) > 0) fo.write(b, 0, n); } tmp.renameTo(f); }
@@ -754,6 +764,7 @@ public class MainActivity extends Activity {
     void send(String text, String image, boolean voiceIn, boolean screen) {
         if (busy) { toast("Espérame, ando contestando 😅"); return; }
         add("user", text.isEmpty() ? "(foto)" : text, null, image != null);
+        stage.gesture("atencion");
         lastUserAt = System.currentTimeMillis(); idlePinged = false; h.removeCallbacks(idleTick);
         // ---- comandos locales ----
         String mem = Memories.parseCommand(text); String note = "";
@@ -870,11 +881,26 @@ public class MainActivity extends Activity {
                 if (idx[0] < parts.size() || fsticker != null) { h.postDelayed(() -> setBusy(true), 200); h.postDelayed(step[0], 650 + Math.min(1600, parts.get(Math.min(idx[0], parts.size() - 1)).length() * 18)); return; }
             } else if (fsticker != null) { setBusy(false); addItem("assistant", "", fr.via, false, fsticker, null, null); }
             setBusy(false);
+            String gz = replyGesture(full); if (gz != null) stage.gesture(gz);
             if (voiceIn || prefs.voice()) speak(full);
             if (!p.actions.isEmpty()) { hideKeyboard(); Actions.start(this, p.actions); }
             scheduleIdle();
         };
         step[0].run();
+    }
+    static final Pattern G_LAUGH = Pattern.compile("(?i)(ja(ja)+|je(je)+|jsjs|\\bxd\\b|😂|🤣|😜|😝|te pasas|no mames|qué menso|tontito)");
+    static final Pattern G_FLIRT = Pattern.compile("(?i)(😈|🔥|😘|💋|😏|🥵|guapo|rico|antoj|bes[oa]|provoc|travies|mi rey|papacito|ganas de ti)");
+    static final Pattern G_SAD = Pattern.compile("(?i)(triste|😢|😭|😔|🥺|me dolió|me duele|extrañ|me siento mal|qué mal)");
+    static final Pattern G_JEALOUS = Pattern.compile("(?i)(celos|con quién (andas|estabas|hablas)|quién es esa|ni me hables|me vale|hmph|😒|😤|😠)");
+    /** Qué gesto hace Kira según lo que contestó y su humor. */
+    String replyGesture(String t) {
+        String m = prefs.mood();
+        if (G_JEALOUS.matcher(t).find() || (m.equals("celosa") && rnd.nextInt(3) == 0)) return "celosa";
+        if (G_SAD.matcher(t).find()) return "triste";
+        if (G_LAUGH.matcher(t).find()) return "risa";
+        if ((prefs.adult() || m.equals("traviesa") || m.equals("intensa")) && G_FLIRT.matcher(t).find()) return "coqueta";
+        if (m.equals("tierna") && rnd.nextInt(3) == 0) return "coqueta";
+        return rnd.nextInt(3) == 0 ? "reaccion" : null;
     }
     static boolean STICKERS_SET(String s) { if (s == null) return false; for (String x : STICKERS) if (x.equals(s)) return true; return false; }
     static List<String> split(String text) {

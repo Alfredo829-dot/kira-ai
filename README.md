@@ -15,6 +15,15 @@ App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin s
 - ✋ **Manos**: Servicio de Accesibilidad que lee el texto de pantalla y toca / desliza / escribe / atrás / inicio / recientes / abre apps. **Cada acción pide "¿Permitir?"** (en el chat o en una tarjeta encima de la otra app). Pausa en 1 toque: chip en el chat, notificación fija o mosaico "Manos Kira".
 - Herramientas: dictado, voz (TTS), modo manos libres (📞), copiar/compartir, alarma, temporizador, calendario, ajustes.
 
+## Nuevo en 1.3 — más movimientos (el fondo sigue quieto)
+- Respira, ladea y asiente la cabeza con pausas naturales; mueve la cadera y a veces los hombros.
+- Gestos que reaccionan al chat: se acerca cuando le escribes, se ríe (rebote de hombros), coqueta (ladea lento y mueve la cadera), celosa (voltea la cara), triste (baja la cabeza), y reacciona a tus emojis.
+- Tócala: cabeza, pelo o cuerpo reaccionan distinto (brinquito + parpadeo, el pelo se columpia).
+- Si te quedas callado un rato mira a los lados o se estira.
+- Pelo con física (resorte) que sigue la cabeza; colitas y trenzas con puntas que se columpian.
+- Parpadeo lento de sueño en humor tierna y misteriosa.
+- El humor controla qué tanto se mueve. Ajustes → 💃 Movimiento: suave / normal / vivo (o apágalo).
+
 ## Nuevo en 1.2 — Kira viva tipo Live2D
 - El fondo se queda **quieto**; ya no se mueve toda la imagen. Solo se mueve **ella**, con una malla (`drawBitmapMesh`) sobre su mismo recorte:
   respira (suben hombros y pecho, ~4 s), ladea la cabeza desde el cuello (la cara/máscara es rígida, no se deforma),
