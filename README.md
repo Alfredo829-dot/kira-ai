@@ -2,7 +2,7 @@
 
 App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin servidor**: llama directo a **Groq** (primero, hasta 5 llaves rotando) y **Gemini** (respaldo) con tus llaves gratis, guardadas **cifradas solo en tu cel** (AES-GCM con clave del Android Keystore). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** ver [Releases](../../releases) → `KiraAI-1.1.0.apk` (la 1.0.0 sigue ahí de respaldo)
+**Descarga:** ver [Releases](../../releases) → `KiraAI-1.2.0.apk` (las anteriores siguen ahí de respaldo)
 
 ## Qué trae
 - Chat estilo WhatsApp: Kira de fondo a pantalla completa, "en línea" / "escribiendo...", chip HOY, "••• Kira está escribiendo...", burbujas ~30% transparentes. La barra sube encima del teclado y el fondo NO se encoge.
@@ -14,6 +14,15 @@ App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin s
 - 👁 **Ojos**: MediaProjection con el permiso oficial; solo captura cuando tú pides (cámara 📹 arriba, "Kira, mira mi pantalla" o la notificación "👁 Mirar").
 - ✋ **Manos**: Servicio de Accesibilidad que lee el texto de pantalla y toca / desliza / escribe / atrás / inicio / recientes / abre apps. **Cada acción pide "¿Permitir?"** (en el chat o en una tarjeta encima de la otra app). Pausa en 1 toque: chip en el chat, notificación fija o mosaico "Manos Kira".
 - Herramientas: dictado, voz (TTS), modo manos libres (📞), copiar/compartir, alarma, temporizador, calendario, ajustes.
+
+## Nuevo en 1.2 — Kira viva tipo Live2D
+- El fondo se queda **quieto**; ya no se mueve toda la imagen. Solo se mueve **ella**, con una malla (`drawBitmapMesh`) sobre su mismo recorte:
+  respira (suben hombros y pecho, ~4 s), ladea la cabeza desde el cuello (la cara/máscara es rígida, no se deforma),
+  el pelo y las trenzas se mecen con retraso, parpadea con párpados hechos de su misma máscara (cada 2–6 s, a veces doble)
+  y abre tantito la boca cuando escribe o habla. El humor cambia cómo se mueve (traviesa ladea más, misteriosa casi quieta…).
+- Partículas del fondo apagadas de fábrica (se prenden en 🌈 Tema). Switch "Kira quieta" para ahorrar batería.
+- ⋮ → 👀 Ver a Kira (sin chat): la ves completa; toca para volver.
+- Pesos de la malla y párpados: `art/make12.py` → `app/res/raw/kira_rig.bin` y `kira_lid_*.webp`.
 
 ## Nuevo en 1.1
 - **Más intensa y humana**: 9 humores (traviesa, intensa, tierna, sarcástica, misteriosa, celosa, mandona, chismosa o auto), modo intenso y barra de intensidad +18, aprende lo que te gusta y lo que no. Siempre adulta de 23; si sale algo de menores el +18 se apaga solo.

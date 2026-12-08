@@ -110,7 +110,7 @@ public class MainActivity extends Activity {
     }
     private void build() {
         root = new FrameLayout(this); root.setBackgroundColor(Ui.BG);
-        stage = new Stage(this); stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true));
+        stage = new Stage(this); stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true)); stage.setParticles(prefs.flag("particles", false)); stage.setMood(prefs.mood()); stage.setTalk(() -> voice != null && voice.speaking);
         root.addView(stage, new FrameLayout.LayoutParams(-1, -1));
         content = Ui.col(this); root.addView(content, new FrameLayout.LayoutParams(-1, -1));
 
@@ -376,7 +376,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume(); resumed = true; live = this;
         int v = prefs.raw().getInt("chat_ver", 0); if (v != chatVer) { chatVer = v; load(); }
-        stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true)); stage.setRunning(true);
+        stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true)); stage.setParticles(prefs.flag("particles", false)); stage.setMood(prefs.mood()); stage.setRunning(true);
         Actions.inAppConfirmer = this::confirmCard;
         Actions.reporter = m -> h.post(() -> sys(m));
         for (String m : KiraLog.drain()) sys(m);
@@ -391,7 +391,7 @@ public class MainActivity extends Activity {
     }
     @Override protected void onPause() { super.onPause(); resumed = false; Actions.inAppConfirmer = null; Actions.reporter = null; stage.setRunning(false); h.removeCallbacks(idleTick); if (listening) { voice.cancelListen(); setListening(false); } }
     @Override protected void onDestroy() { if (live == this) live = null; if (voice != null) voice.shutdown(); super.onDestroy(); }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleIntent(i); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleIntent(i); demoIfAsked(i); }
     private void handleIntent(Intent i) {
         if (i == null || i.getAction() == null) return;
         if (ACTION_LOOK.equals(i.getAction())) h.postDelayed(() -> startLook(null), 400);
@@ -427,6 +427,27 @@ public class MainActivity extends Activity {
         HandsService.postNotif(this); HandsTile.refresh(this); refreshChips(); toast(p ? "✋ Manos en pausa" : "✋ Manos activas");
     }
 
+    // ================= vitrina: solo Kira, sin chat =================
+    private View catcher;
+    private void demoIfAsked(Intent in) {
+        if (!Stage.DEMO || in == null || !in.hasExtra("demo")) return;
+        showcase(true);
+        h.postDelayed(() -> stage.renderDemo(new java.io.File(getExternalFilesDir(null), "demo"), in.getIntExtra("demo", 240), 3.5f, 6.5f, () -> toast("demo listo")), 1500);
+    }
+    @Override public void onBackPressed() { if (catcher != null && catcher.getParent() != null) { showcase(false); return; } super.onBackPressed(); }
+    private void showcase(boolean on) {
+        if (on) {
+            View f = getCurrentFocus(); if (f != null) ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(f.getWindowToken(), 0);
+            content.animate().alpha(0f).setDuration(350).withEndAction(() -> content.setVisibility(View.INVISIBLE)).start();
+            if (catcher == null) { catcher = new View(this); catcher.setOnClickListener(v -> showcase(false)); }
+            if (catcher.getParent() == null) root.addView(catcher, new FrameLayout.LayoutParams(-1, -1));
+            toast("👀 Toca la pantalla pa volver al chat");
+        } else {
+            if (catcher != null && catcher.getParent() != null) root.removeView(catcher);
+            content.setVisibility(View.VISIBLE); content.animate().alpha(1f).setDuration(300).start();
+        }
+    }
+
     // ================= menú ⋮ =================
     private void openMenu(View anchor) {
         PopupMenu m = new PopupMenu(this, anchor);
@@ -436,6 +457,7 @@ public class MainActivity extends Activity {
         m.getMenu().add(0, 7, 0, "🔍 Buscar en el chat");
         m.getMenu().add(0, 8, 0, "📤 Exportar chat");
         m.getMenu().add(0, 9, 0, "🌈 Tema y animación");
+        m.getMenu().add(0, 10, 0, "👀 Ver a Kira (sin chat)");
         m.getMenu().add(0, 4, 0, (prefs.multi() ? "✓ " : "") + "🧠 Modo multiagente");
         if (HandsService.instance != null) m.getMenu().add(0, 5, 0, prefs.handsPaused() ? "▶ Reanudar manos" : "⏸ Pausar manos");
         m.getMenu().add(0, 6, 0, "🗑 Borrar chat");
@@ -450,6 +472,7 @@ public class MainActivity extends Activity {
                 case 7: searchChat(); break;
                 case 8: exportChat(); break;
                 case 9: pickTheme(); break;
+                case 10: showcase(true); break;
             }
             return true;
         });
@@ -465,7 +488,7 @@ public class MainActivity extends Activity {
         String[] labels = new String[Brain.MOODS.length]; int cur = 0;
         for (int i = 0; i < labels.length; i++) { labels[i] = Brain.MOODS[i][2] + "  " + Brain.MOODS[i][1]; if (Brain.MOODS[i][0].equals(prefs.mood())) cur = i; }
         new AlertDialog.Builder(this).setTitle("🎭 ¿Cómo quieres a Kira hoy?").setSingleChoiceItems(labels, cur, (d, w) -> {
-            d.dismiss(); prefs.put("mood", Brain.MOODS[w][0]); refreshStatus(); stage.burst(Brain.MOODS[w][2], 8);
+            d.dismiss(); prefs.put("mood", Brain.MOODS[w][0]); stage.setMood(Brain.MOODS[w][0]); refreshStatus(); stage.burst(Brain.MOODS[w][2], 8);
             if (!Brain.MOODS[w][0].equals("auto")) kiraStarts("Él te acaba de cambiar el humor a: " + Brain.MOODS[w][1] + ". Mándale UN mensaje corto ya con ese humor, sin decir que te lo cambió.");
         }).show();
     }
@@ -508,12 +531,14 @@ public class MainActivity extends Activity {
         }).setNegativeButton("Cancelar", null).show();
     }
     private void pickTheme() {
-        String[] labels = new String[Stage.THEMES.length + 1]; int cur = 0;
+        String[] labels = new String[Stage.THEMES.length + 2]; int cur = 0;
         for (int i = 0; i < Stage.THEMES.length; i++) { labels[i] = (String) Stage.THEMES[i][1]; if (Stage.THEMES[i][0].equals(prefs.theme())) cur = i; }
-        labels[labels.length - 1] = prefs.flag("anim", true) ? "⏸ Apagar animación (ahorra batería)" : "▶ Prender animación";
+        labels[labels.length - 2] = prefs.flag("anim", true) ? "⏸ Kira quieta (ahorra batería)" : "▶ Kira viva (se mueve)";
+        labels[labels.length - 1] = prefs.flag("particles", false) ? "✨ Quitar partículas del fondo" : "✨ Poner partículas al fondo";
         new AlertDialog.Builder(this).setTitle("🌈 Tema (Kira se queda igualita)").setSingleChoiceItems(labels, cur, (d, w) -> {
             d.dismiss();
-            if (w == labels.length - 1) { prefs.put("anim", !prefs.flag("anim", true)); stage.setAnimate(prefs.flag("anim", true)); stage.setRunning(true); return; }
+            if (w == labels.length - 2) { prefs.put("anim", !prefs.flag("anim", true)); stage.setAnimate(prefs.flag("anim", true)); stage.setRunning(true); return; }
+            if (w == labels.length - 1) { prefs.put("particles", !prefs.flag("particles", false)); stage.setParticles(prefs.flag("particles", false)); return; }
             prefs.put("theme", (String) Stage.THEMES[w][0]); stage.setTheme(prefs.theme()); renderAll();
         }).show();
     }
@@ -600,7 +625,7 @@ public class MainActivity extends Activity {
             try {
                 for (int tries = 0; tries < 3 && !f.exists(); tries++) {
                     HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(20000); c.setReadTimeout(90000);
-                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) KiraAI/1.1"); c.setRequestProperty("Accept", "image/*");
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) KiraAI/1.2"); c.setRequestProperty("Accept", "image/*");
                     int code = c.getResponseCode();
                     android.util.Log.i("KiraImg", "pollinations " + code);
                     if (code == 200) { File tmp = new File(f.getPath() + ".part"); try (InputStream is = c.getInputStream(); FileOutputStream fo = new FileOutputStream(tmp)) { byte[] b = new byte[16384]; int n; while ((n = is.read(b)) > 0) fo.write(b, 0, n); } tmp.renameTo(f); }

@@ -136,7 +136,7 @@ public final class Ai {
     static String http(String url, String method, Map<String, String> h, String body, int timeoutMs, int[] status) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod(method); c.setConnectTimeout(12000); c.setReadTimeout(timeoutMs);
-        c.setRequestProperty("User-Agent", "KiraAI/1.1 (Android)");
+        c.setRequestProperty("User-Agent", "KiraAI/1.2 (Android)");
         for (Map.Entry<String, String> e : h.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
         if (body != null) {
             c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");

@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
@@ -13,14 +14,21 @@ import android.graphics.Shader;
 import android.os.SystemClock;
 import android.view.View;
 
+import java.io.DataInputStream;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Random;
+import java.util.function.BooleanSupplier;
 
 /**
- * Escenario animado: Kira (la misma imagen, sin redibujarla) respira, se mece tantito, sus ojos brillan y "parpadean";
- * partículas de ambiente según el tema y lluvia de emojis para reacciones. Todo en Canvas, ~30 fps, se apaga en pausa.
+ * Escenario: el fondo se queda QUIETO; solo Kira se mueve tipo Live2D con una malla (drawBitmapMesh) sobre su recorte:
+ * respira (hombros/pecho), ladea la cabeza desde el cuello (la cara es rígida, nunca se deforma), el pelo se mece
+ * con retraso, parpadea con párpados de su misma máscara y abre tantito la boca cuando escribe o habla.
+ * Pesos por vértice en res/raw/kira_rig.bin (art/make12.py). Se apaga en pausa o con el switch.
  */
 public class Stage extends View {
     // espacio de diseño = el mismo de 1.0 (1080x2340), la capa de Kira va en (0,170)
@@ -54,6 +62,64 @@ public class Stage extends View {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inScaled = false;
         kira = BitmapFactory.decodeResource(getResources(), R.drawable.kira_layer, o);
         pEmoji.setTextAlign(Paint.Align.CENTER);
+        try { loadRig(o); } catch (Exception e) { android.util.Log.w("KiraRig", "sin rig: " + e); rigOk = false; }
+    }
+
+    // ================= rig (malla) =================
+    private int cols, rows; private float px, py; private boolean rigOk;
+    private float[] rx, ry, wHead, wHair, wRise, wChest, wJaw, hLen, verts;
+    private final Bitmap[][] lids = new Bitmap[2][3]; private final float[][] lidAt = new float[2][2];
+    private void loadRig(BitmapFactory.Options o) throws Exception {
+        byte[] all; try (InputStream is = getResources().openRawResource(R.raw.kira_rig)) { all = new byte[is.available()]; new DataInputStream(is).readFully(all); }
+        ByteBuffer bb = ByteBuffer.wrap(all).order(ByteOrder.LITTLE_ENDIAN);
+        cols = bb.getInt(); rows = bb.getInt(); px = bb.getInt(); py = bb.getInt();
+        int n = (cols + 1) * (rows + 1);
+        rx = new float[n]; ry = new float[n]; wHead = new float[n]; wHair = new float[n]; wRise = new float[n]; wChest = new float[n]; wJaw = new float[n]; hLen = new float[n]; verts = new float[n * 2];
+        float bw = kira.getWidth(), bh = kira.getHeight();
+        for (int j = 0, i = 0; j <= rows; j++) for (int k = 0; k <= cols; k++, i++) {
+            rx[i] = bw * k / cols; ry[i] = bh * j / rows;
+            wHead[i] = (bb.get() & 0xFF) / 255f; wHair[i] = (bb.get() & 0xFF) / 255f; wRise[i] = (bb.get() & 0xFF) / 255f;
+            wChest[i] = (bb.get() & 0xFF) / 255f; wJaw[i] = (bb.get() & 0xFF) / 255f; hLen[i] = (bb.get() & 0xFF) / 255f;
+        }
+        for (int e = 0; e < 2; e++) { lidAt[e][0] = bb.getInt(); lidAt[e][1] = bb.getInt(); }
+        int[][] ids = {{R.drawable.kira_lid_l1, R.drawable.kira_lid_l2, R.drawable.kira_lid_l3}, {R.drawable.kira_lid_r1, R.drawable.kira_lid_r2, R.drawable.kira_lid_r3}};
+        for (int e = 0; e < 2; e++) for (int k = 0; k < 3; k++) lids[e][k] = BitmapFactory.decodeResource(getResources(), ids[e][k], o);
+        rigOk = true;
+    }
+    // humor -> {inclinación máx (°), sesgo (°), mirar cada min s, max s, periodo respiración s, pelo px, cabeceo px}
+    private static final Object[][] MOODS = {
+        {"auto", 1.6f, 0f, 3.5f, 7f, 4.0f, 4f, 2f}, {"traviesa", 2.6f, 0.7f, 2.2f, 4.5f, 3.8f, 6f, 3f},
+        {"intensa", 1.1f, 0f, 4f, 8f, 4.8f, 3.5f, 1.5f}, {"tierna", 2.0f, 1.3f, 4f, 7f, 4.4f, 4f, 1.5f},
+        {"sarcastica", 1.8f, -0.8f, 2.5f, 6f, 4.0f, 4f, 2f}, {"misteriosa", 0.9f, 0f, 5f, 9f, 5.0f, 3f, 1f},
+        {"celosa", 1.4f, -0.4f, 2f, 4f, 3.4f, 4.5f, 2f}, {"mandona", 0.9f, 0f, 4f, 8f, 4.2f, 3.5f, -2f},
+        {"chismosa", 2.3f, 0f, 1.8f, 3.8f, 3.8f, 5f, 2.5f},
+    };
+    private Object[] mood = MOODS[0];
+    public void setMood(String id) { for (Object[] m : MOODS) if (m[0].equals(id)) { mood = m; return; } mood = MOODS[0]; }
+    private BooleanSupplier talk; public void setTalk(BooleanSupplier t) { talk = t; }
+    private boolean particles; public void setParticles(boolean p) { particles = p; parts.clear(); invalidate(); }
+    // estado de la animación
+    private float tilt, tiltV, tiltT, nod, nodV, nodT, hairA, hairV, breathPh, pendPh, jaw, jawT; private long nextLook, nextJaw;
+    private final Matrix headM = new Matrix(); private final Paint pLid = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+    private static float f(Object o) { return (Float) o; }
+    /** Solo en la build de prueba (TEST=1 la prende): graba cuadros exactos a 30 fps para el video demo. */
+    public static boolean DEMO = false;
+    private long fakeNow = -1; private boolean fakeTalk;
+    public void renderDemo(java.io.File dir, int frames, float talkFrom, float talkTo, Runnable done) {
+        int w = getWidth(), h = getHeight(); if (w == 0) return; dir.mkdirs();
+        final Bitmap big = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); final Canvas bc = new Canvas(big);
+        final boolean wasRunning = running; running = false; long base = SystemClock.uptimeMillis(); lastFrame = 0;
+        final int[] i = {0};
+        Runnable step = new Runnable() { @Override public void run() {
+            if (i[0] >= frames) { fakeNow = -1; running = wasRunning; lastFrame = 0; big.recycle(); if (running) postInvalidateOnAnimation(); if (done != null) done.run(); return; }
+            float ts = i[0] / 30f; fakeNow = base + (long) (ts * 1000); fakeTalk = ts >= talkFrom && ts < talkTo;
+            if (i[0] == 0) lastFrame = fakeNow - 33;
+            draw(bc);
+            Bitmap sm = Bitmap.createScaledBitmap(big, w / 2, h / 2, true);
+            try (java.io.FileOutputStream fo = new java.io.FileOutputStream(new java.io.File(dir, String.format(java.util.Locale.US, "f%04d.jpg", i[0])))) { sm.compress(Bitmap.CompressFormat.JPEG, 92, fo); } catch (Exception ignored) { }
+            sm.recycle(); i[0]++; post(this);
+        } };
+        post(step);
     }
     public void setTheme(String id) { if (th == theme(id) && bgCache != null) return; th = theme(id); parts.clear(); if (bgCache != null) { bgCache.recycle(); bgCache = null; } if (still != null) { still.recycle(); still = null; } invalidate(); }
     public void setAnimate(boolean a) { if (a != animate) { animate = a; invalidate(); if (a && running) postInvalidateOnAnimation(); } }
@@ -77,7 +143,7 @@ public class Stage extends View {
     }
 
     @Override protected void onDraw(Canvas c) {
-        long now = SystemClock.uptimeMillis(); float t = (now - t0) / 1000f;
+        long now = fakeNow >= 0 ? fakeNow : SystemClock.uptimeMillis(); float t = (now - t0) / 1000f;
         float dt = lastFrame == 0 ? 0.033f : Math.min(0.1f, (now - lastFrame) / 1000f); lastFrame = now;
         int w = getWidth(), h = getHeight();
         excite += ((busy ? 1f : 0f) - excite) * Math.min(1f, dt * 2.5f);
@@ -109,40 +175,89 @@ public class Stage extends View {
             return;
         }
         if (still != null) { still.recycle(); still = null; }
+        // ---- fondo QUIETO (el tema no se mueve) ----
         c.drawBitmap(bgCache, null, new RectF(0, 0, w, h), pBmp);
-        // ---- partículas de ambiente detrás de ella ----
-        if (anim) ambient(c, dt, w, h, true);
-        // ---- Kira: respiración + vaivén ----
-        float breath = anim ? (float) Math.sin(t * Math.PI * 2 / (4.2f - excite * 1.2f)) : 0f;
-        float sway = anim ? (float) Math.sin(t * Math.PI * 2 / 7.3f) : 0f;
+        if (particles) ambient(c, dt, w, h, true);
+        float tm = t * 1000f;
+        boolean talking = fakeNow >= 0 ? fakeTalk : (talk != null && talk.getAsBoolean());
+        float liv = 1f + 0.15f * excite;
+        // ---- cabeza: mira a otro lado de vez en cuando (resorte suave) ----
+        if (tm > nextLook) {
+            float amp = f(mood[1]), bias = f(mood[2]);
+            float side = rnd.nextBoolean() ? 1f : -1f;
+            tiltT = (bias * side * (rnd.nextInt(3) == 0 ? -1 : 1)) + (rnd.nextFloat() * 2f - 1f) * amp;
+            tiltT = Math.max(-amp - Math.abs(bias), Math.min(amp + Math.abs(bias), tiltT));
+            nodT = (rnd.nextFloat() * 2f - 1f) * Math.abs(f(mood[7])) + (f(mood[7]) < 0 ? f(mood[7]) : 0);
+            float lo = f(mood[3]), hi = f(mood[4]); if (busy) { lo *= 0.7f; hi *= 0.7f; }
+            nextLook = (long) (tm + 1000f * (lo + rnd.nextFloat() * (hi - lo)));
+        }
+        float wob = 0.18f * (float) Math.sin(t * 2 * Math.PI / 5.3) + 0.1f * (float) Math.sin(t * 2 * Math.PI / 2.9 + 1.3);
+        float k1 = 7f, d1 = 2f * (float) Math.sqrt(k1) * 1.05f;           // casi críticamente amortiguado
+        tiltV += ((tiltT * liv + wob) - tilt) * k1 * dt - tiltV * d1 * dt; tilt += tiltV * dt;
+        nodV += (nodT - nod) * k1 * dt - nodV * d1 * dt; nod += nodV * dt;
+        float k2 = 3.2f, d2 = 2f * (float) Math.sqrt(k2) * 0.32f;          // pelo: más flojo, con rebote
+        hairV += (tilt - hairA) * k2 * dt - hairV * d2 * dt; hairA += hairV * dt;
+        // ---- respiración (4 s aprox) ----
+        float per = f(mood[5]) - 0.6f * excite; breathPh += dt * (float) (2 * Math.PI) / per; if (breathPh > 1000) breathPh -= (float) (2 * Math.PI * 100);
+        float br = 0.5f - 0.5f * (float) Math.cos(breathPh);            // 0 exhala .. 1 inhala
+        float riseAmt = (mood[0].equals("intensa") ? 6f : 4.5f) * br;
+        pendPh += dt * (float) (2 * Math.PI) / 3.4f;
+        // ---- boca ----
+        if (talking) { if (tm > nextJaw) { jawT = 0.25f + rnd.nextFloat() * 0.75f; if (rnd.nextInt(6) == 0) jawT = 0f; nextJaw = (long) (tm + 85 + rnd.nextInt(90)); } }
+        else if (busy) { if (tm > nextJaw) { jawT = rnd.nextInt(3) == 0 ? 0.2f + rnd.nextFloat() * 0.25f : 0f; nextJaw = (long) (tm + 250 + rnd.nextInt(450)); } }
+        else jawT = 0f;
+        jaw += (jawT - jaw) * Math.min(1f, dt * 22f);
+        float jawPx = 5.5f * jaw;
+        // ---- malla ----
+        float tr = (float) Math.toRadians(tilt), cs = (float) Math.cos(tr), sn = (float) Math.sin(tr);
+        float hth = (float) Math.toRadians(hairA), pend = f(mood[6]) * liv, ps = (float) Math.sin(pendPh), ps2 = (float) Math.sin(pendPh * 0.77f + 1.9f);
+        float chestK = 0.006f * br;
+        if (rigOk) {
+            for (int i = 0, n = rx.length; i < n; i++) {
+                float x = rx[i], y = ry[i], dx = 0, dy = 0;
+                float wh = wHead[i];
+                if (wh > 0) { float ux = x - px, uy = y - py; dx += wh * (cs * ux - sn * uy - ux); dy += wh * (sn * ux + cs * uy - uy + nod); }
+                float wr = wHair[i];
+                if (wr > 0) { float L = hLen[i], L15 = L * (float) Math.sqrt(L);
+                    dx += wr * (hth * (py - 230f) * (1f - 0.5f * L) + pend * L15 * (x < px ? ps : ps2));
+                    dy += wr * (sn * (x - px) * 0.25f * (1f - L)); }
+                float wc = wChest[i]; if (wc > 0) { dx += wc * (x - 540f) * chestK; dy -= wc * 1.2f * br; }
+                dy -= wRise[i] * riseAmt;
+                float wj = wJaw[i]; if (wj > 0) dy += wj * jawPx;
+                verts[2 * i] = x + dx; verts[2 * i + 1] = y + dy;
+            }
+        }
         c.save();
-        c.translate(ox, oy); c.scale(s, s);
-        float sc = 1f + 0.009f * breath;
-        c.rotate(0.55f * sway, PIVOT_X, PIVOT_Y);
-        c.scale(1f + 0.004f * breath, sc, PIVOT_X, PIVOT_Y);
-        c.translate(0, -5f * breath);
-        if (kira != null) c.drawBitmap(kira, 0, LAYER_Y, pBmp);
-        // ---- ojos: brillo que late + parpadeo ----
-        if (anim) {
-            float tm = t * 1000, blink = 0f;
-            if (blinkAt < 0 && tm > nextBlink) { blinkAt = (long) tm; nextBlink = (long) tm + 2600 + rnd.nextInt(3800); if (rnd.nextInt(5) == 0) doubleAt = (long) tm + 260; }
-            if (blinkAt < 0 && doubleAt > 0 && tm > doubleAt) { blinkAt = (long) tm; doubleAt = -1; }
-            if (blinkAt >= 0) { float k = (tm - blinkAt) / 170f; if (k >= 1f) blinkAt = -1; else blink = (float) Math.sin(Math.PI * k); }
-            float glow = 0.35f + 0.25f * (float) (0.5 + 0.5 * Math.sin(t * Math.PI * 2 / (2.6f - excite * 1.4f))) + 0.35f * excite;
-            int acc = (int) th[4];
-            for (float[] e : EYES) {
-                int a = (int) (glow * 150 * (1f - blink));
-                pFx.setShader(new RadialGradient(e[0], e[1], 95, new int[]{(a << 24) | (acc & 0xFFFFFF), (acc & 0xFFFFFF)}, null, Shader.TileMode.CLAMP));
-                c.drawCircle(e[0], e[1], 95, pFx); pFx.setShader(null);
-                if (blink > 0.02f) { pFx.setColor(Color.argb((int) (235 * blink), 8, 4, 10)); c.drawOval(new RectF(e[0] - 70, e[1] - 40 * blink - 2, e[0] + 70, e[1] + 40 * blink + 2), pFx); }
+        c.translate(ox, oy); c.scale(s, s); c.translate(0, LAYER_Y);
+        if (kira != null) { if (rigOk) c.drawBitmapMesh(kira, cols, rows, verts, 0, null, 0, pBmp); else c.drawBitmap(kira, 0, 0, pBmp); }
+        // ---- ojos (van pegados a la cabeza: misma transformación rígida) ----
+        float blink = 0f;
+        if (blinkAt < 0 && tm > nextBlink) { blinkAt = (long) tm; nextBlink = (long) tm + 2000 + rnd.nextInt(4000); if (rnd.nextInt(5) == 0) doubleAt = (long) tm + 330; }
+        if (blinkAt < 0 && doubleAt > 0 && tm > doubleAt) { blinkAt = (long) tm; doubleAt = -1; }
+        if (blinkAt >= 0) { float e = tm - blinkAt; // cierra 75 ms, se queda 45, abre 120
+            if (e < 75) blink = e / 75f; else if (e < 120) blink = 1f; else if (e < 240) blink = 1f - (e - 120) / 120f; else { blinkAt = -1; blink = 0f; }
+            blink = blink * blink * (3 - 2 * blink); }
+        headM.reset(); headM.setRotate(tilt, px, py); headM.postTranslate(0, nod - riseAmt);
+        c.save(); c.concat(headM);
+        float glow = 0.22f + 0.14f * (float) (0.5 + 0.5 * Math.sin(t * Math.PI * 2 / (2.8f - excite * 1.2f))) + 0.25f * excite;
+        int acc = (int) th[4];
+        for (int e = 0; e < 2; e++) {
+            float ex = EYES[e][0], ey = EYES[e][1] - LAYER_Y;
+            int al = (int) (glow * 140 * (1f - blink));
+            if (al > 2) { pFx.setShader(new RadialGradient(ex, ey, 80, new int[]{(al << 24) | (acc & 0xFFFFFF), (acc & 0xFFFFFF)}, null, Shader.TileMode.CLAMP)); c.drawCircle(ex, ey, 80, pFx); pFx.setShader(null); }
+            if (rigOk && blink > 0.02f) {
+                float v = blink * 3f; int lo = Math.min(2, (int) Math.floor(v - 0.001f)); float fr = v - lo;
+                if (lo >= 1 && fr < 1f) { pLid.setAlpha(255); c.drawBitmap(lids[e][lo - 1], lidAt[e][0], lidAt[e][1], pLid); }
+                pLid.setAlpha((int) (255 * Math.min(1f, fr))); c.drawBitmap(lids[e][lo], lidAt[e][0], lidAt[e][1], pLid);
             }
         }
         c.restore();
-        // ---- luz según la hora + viñeta ----
+        c.restore();
+        // ---- viñeta ----
         c.drawRect(0, 0, w, h, pVig);
-        if (anim) ambient(c, dt, w, h, false);
+        if (particles) ambient(c, dt, w, h, false);
         drawBursts(c, dt);
-        if (running) postInvalidateDelayed(bursts.isEmpty() ? 45 : 33);
+        if (running) postInvalidateOnAnimation();
     }
     private void drawBursts(Canvas c, float dt) {
         for (int i = bursts.size() - 1; i >= 0; i--) {
