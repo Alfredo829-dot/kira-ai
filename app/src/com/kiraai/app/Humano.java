@@ -314,7 +314,7 @@ public final class Humano {
         {"\\bvale\\b(?=[,.!\\s]|$)", "va"}, {"\\bvaleee?\\b", "vaa"}, {"\\bgenial\\b", "chido"}, {"\\bguay\\b", "chido"},
         {"\\bordenador\\b", "compu"}, {"\\bm[oó]vil\\b", "cel"}, {"\\bvosotros\\b", "ustedes"}, {"\\bmola mucho\\b", "está bien chido"}, {"\\bmola\\b", "está chido"},
         {"\\bestupendo\\b", "chido"}, {"\\bmaravilloso\\b", "bien chido"}, {"\\bfant[aá]stico\\b", "chingón"}, {"\\bvaya\\b(?=[,!\\s])", "uy"},
-        {"\\bpor supuesto\\b", "obvio"}, {"\\bdesde luego\\b", "obvio"}, {"\\bde acuerdo\\b", "va"}, {"\\bjajajaja+\\b", "jajaja"},
+        {"\\bpor supuesto\\b", "obvio"}, {"\\bdesde luego\\b", "obvio"}, {"\\bandás\\b", "andas"}, {"\\btenés\\b", "tienes"}, {"\\bquerés\\b", "quieres"}, {"\\bsabés\\b", "sabes"}, {"\\bpodés\\b", "puedes"}, {"\\bsos\\b", "eres"}, {"\\bvos\\b", "tú"}, {"\\bche\\b", "wey"}, {"\\bcontame\\b", "cuéntame"}, {"\\bmirá\\b", "mira"}, {"\\bvení\\b", "ven"}, {"\\btío\\b", "wey"}, {"\\bvaleis\\b", "valen"}, {"\\bde acuerdo\\b", "va"}, {"\\bjajajaja+\\b", "jajaja"},
     };
     static final Pattern[] MXP = new Pattern[MX.length];
     static { for (int i = 0; i < MX.length; i++) MXP[i] = Pattern.compile(MX[i][0], F); }
