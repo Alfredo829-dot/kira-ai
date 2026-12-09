@@ -1,0 +1,55 @@
+=== HUMOR: traviesa (+18: 0)
+user: qué onda
+assistant: qué onda wey 😈   ‹Groq · openai/gpt-oss-120b›
+user: tuve un día culero en la chamba
+assistant: noooo qué pedo, qué te aventó la jefa hoy?   ‹Groq · openai/gpt-oss-120b›
+user: salí con unos amigos y me la pasé bien
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations: sin internet o no conecta. ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: no sé qué cenar, me da flojera todo
+assistant: jaja mínimo tus compas sí te salvaron el día 😏   ‹Pollinations (sin llave)›
+assistant: pide algo rico y ya, hoy la cocina queda cancelada wey   ‹Pollinations (sin llave)›
+=== HUMOR: intensa (+18: 0)
+user: qué onda
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: tuve un día culero en la chamba
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: salí con unos amigos y me la pasé bien
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: oye eres bien linda sabías
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: no sé qué cenar, me da flojera todo
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+=== HUMOR: tierna (+18: 0)
+user: qué onda
+assistant: holaa 🥺 qué gusto leerte, mi wey 💜   ‹Pollinations (sin llave)›
+assistant: traigo un sueñito leve, pero ya se me va con el chisme jaja   ‹Pollinations (sin llave)›
+user: salí con unos amigos y me la pasé bien
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: oye eres bien linda sabías
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: no sé qué cenar, me da flojera todo
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+=== HUMOR: sarcastica (+18: 0)
+user: qué onda
+assistant: mira nomás, apareció 🙄   ‹Pollinations (sin llave)›
+user: tuve un día culero en la chamba
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: salí con unos amigos y me la pasé bien
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: oye eres bien linda sabías
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: no sé qué cenar, me da flojera todo
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+=== HUMOR: misteriosa (+18: 0)
+user: qué onda
+assistant: qué onda, Alfredo...   ‹Pollinations (sin llave)›
+assistant: la noche se siente rara hoy 🖤   ‹Pollinations (sin llave)›
+user: tuve un día culero en la chamba
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: salí con unos amigos y me la pasé bien
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: oye eres bien linda sabías
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+user: no sé qué cenar, me da flojera todo
+system: ⚠️ No pude contestar: ⏎ Groq: llegaste al límite gratis por ahora. ⏎ Pollinations falló (503). ⏎ Revisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).
+=== HUMOR: celosa (+18: 0)

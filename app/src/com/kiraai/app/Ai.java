@@ -27,7 +27,7 @@ public final class Ai {
         public Msg(String role, String text, String image) { this.role = role; this.text = text; this.image = image; }
     }
     public static final class Result {
-        public String text, via; public final List<String> errs = new ArrayList<>();
+        public String text, via; public boolean local; public final List<String> errs = new ArrayList<>();
     }
     public static final class ProvErr extends Exception {
         public final String prov; public final int status; public boolean refusal;
@@ -136,7 +136,7 @@ public final class Ai {
     static String http(String url, String method, Map<String, String> h, String body, int timeoutMs, int[] status) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod(method); c.setConnectTimeout(12000); c.setReadTimeout(timeoutMs);
-        c.setRequestProperty("User-Agent", "KiraAI/1.3 (Android)");
+        c.setRequestProperty("User-Agent", "KiraAI/1.4 (Android)");
         for (Map.Entry<String, String> e : h.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
         if (body != null) {
             c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
@@ -150,7 +150,27 @@ public final class Ai {
         return bo.toString("UTF-8");
     }
 
-    public static final class Opts { public boolean adult, json; public int max = 450; public double temp = 1.0; public int timeout = 30000; }
+    public interface Check { String bad(String t); }
+    public static final class Opts {
+        public boolean adult, json; public int max = 450; public double temp = 1.0; public int timeout = 30000;
+        /** Si devuelve motivo, la respuesta se descarta y se pide al siguiente proveedor/modelo (voz de bot, "no tengo cuerpo"...). */
+        public Check check; public int rejects; public String lastRejected;
+        /** Para el modelo del cel: prompt corto y estable, pistas por respuesta y texto en vivo. */
+        public String localSys, localHints; public Llm.Stream stream; public int localMax = 110;
+    }
+    static boolean reject(Opts o, String t) {
+        if (o.check == null || o.json || o.rejects >= 5) return false;
+        String why = o.check.bad(t); if (why == null) return false;
+        o.rejects++; o.lastRejected = t; return true;
+    }
+    static boolean online(Context ctx) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) ctx.getSystemService(Context.CONNECTIVITY_SERVICE);
+            android.net.Network n = cm.getActiveNetwork(); if (n == null) return false;
+            android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+            return nc != null && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (Exception e) { return true; }
+    }
 
     static String call(String prov, String key, String model, String sys, List<Msg> msgs, Opts o) throws ProvErr {
         int max = o.max + (thinky(model) ? 700 : 0);
@@ -282,7 +302,7 @@ public final class Ai {
                 if (k == null) throw last != null ? last : new ProvErr(prov, 429, "todas las llaves descansando");
                 try {
                     String t = clean(call(prov, k, model, sys, msgs, o));
-                    if (!o.json && o.adult && isRefusal(t)) { last = new ProvErr(prov, 200, "se negó"); last.refusal = true; break; }
+                    if ((!o.json && o.adult && isRefusal(t)) || reject(o, t)) { last = new ProvErr(prov, 200, "se negó"); last.refusal = true; break; }
                     Result r = new Result(); r.text = t; r.via = provName(prov) + " · " + model; return r;
                 } catch (ProvErr e) {
                     last = e;
@@ -307,7 +327,7 @@ public final class Ai {
                 if (k == null) throw last != null ? last : new ProvErr("gemini", 429, "llaves descansando");
                 try {
                     String t = clean(call("gemini", k, models.get(mi), sys, msgs, o));
-                    if (!o.json && o.adult && isRefusal(t)) { last = new ProvErr("gemini", 200, "se negó"); last.refusal = true; break; }
+                    if ((!o.json && o.adult && isRefusal(t)) || reject(o, t)) { last = new ProvErr("gemini", 200, "se negó"); last.refusal = true; break; }
                     Result r = new Result(); r.text = t; r.via = "Gemini · " + models.get(mi); return r;
                 } catch (ProvErr e) {
                     last = e; if (e.status == 401 || e.status == 403 || e.status == 429) { cool(k); continue; }
@@ -322,6 +342,7 @@ public final class Ai {
     private static Result viaPolli(String sys, List<Msg> msgs, Opts o) throws ProvErr {
         List<Msg> plain = new ArrayList<>(); for (Msg m : msgs) plain.add(new Msg(m.role, m.text));
         String t = clean(call("polli", null, "openai", sys, plain, o));
+        if (reject(o, t)) { ProvErr e = new ProvErr("polli", 200, "se negó"); e.refusal = true; throw e; }
         Result r = new Result(); r.text = t; r.via = "Pollinations (sin llave)"; return r;
     }
 
@@ -350,20 +371,44 @@ public final class Ai {
         return id;
     }
 
-    /** Cadena: Groq → OpenRouter → Cohere → AIHubMix → Gemini (hasta 4) → servidor → Pollinations (sin llave). */
+    /** Modelo en el cel (sin internet). Si la respuesta suena a bot la vuelve a generar. */
+    private static Result viaLocal(Context ctx, Opts o, List<Msg> msgs) throws ProvErr {
+        String sys = o.localSys != null ? o.localSys : Brain.systemLocal(ctx);
+        String text = null; ProvErr last = null;
+        for (int attempt = 0; attempt < 3; attempt++) {
+            String hints = (o.localHints == null ? "" : o.localHints) + (attempt == 0 ? "" : "\nOJO: tu respuesta anterior sonó a bot, negó tener cuerpo o cerró con pregunta de asistente. Contesta como Kira, persona real con cuerpo, sin pregunta al final.");
+            try {
+                String t = clean(Llm.generate(ctx, sys, msgs, hints, Math.min(o.max, o.localMax), Math.min(1.15, o.temp + 0.07 * attempt), attempt == 0 ? o.stream : null));
+                text = t; if (o.check == null || o.check.bad(t) == null) break;
+            } catch (ProvErr e) { last = e; break; }
+        }
+        if (text == null || text.trim().isEmpty()) throw last != null ? last : new ProvErr("local", 500, "modelo local vacío");
+        if (o.check != null && "dijo que sí es bot".equals(o.check.bad(text))) text = Humano.fixYesBot(text);
+        Result r = new Result(); r.text = text; String id = Llm.active(ctx); r.via = "📴 Local · " + (id == null ? "" : Llm.model(id)[1].replaceAll("^\\S+ ", "")); r.local = true; return r;
+    }
+
+    /** Cadena: Groq → OpenRouter → Cohere → AIHubMix → Gemini → servidor → Pollinations (sin llave) → modelo del cel. Sin internet o "Solo local": directo al modelo del cel. */
     public static Result complete(Context ctx, String sys, List<Msg> msgs, Opts o, boolean vision) throws ProvErr {
         Prefs p = new Prefs(ctx); List<String> errs = new ArrayList<>(); ProvErr last = null;
-        for (String[] pv : OPENAI_PROVS) {
+        boolean local = !vision && !o.json && Llm.ready(ctx);
+        if (local && p.flag("local_only", false)) { Result r = viaLocal(ctx, o, msgs); r.errs.addAll(errs); return r; }
+        boolean net = online(ctx), offErr = false;
+        if (!net) errs.add("sin internet");
+        String sysCur = sys;
+        if (net) for (String[] pv : OPENAI_PROVS) {
             if (vision && !pv[0].equals("groq") && !pv[0].equals("openrouter")) continue;
             List<String> keys = p.keys(pv[0]); if (keys.isEmpty()) continue;
-            try { Result r = viaOpenAI(ctx, pv[0], keys, sys, msgs, o, vision); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); }
+            try { Result r = viaOpenAI(ctx, pv[0], keys, sysCur, msgs, o, vision); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) { offErr = true; break; } }
+            if (o.lastRejected != null && sysCur == sys) sysCur = sys + "\nCORRECCIÓN: ya te salió una respuesta con voz de bot/asistente, de superioridad o negando tener cuerpo. Eres Kira, una mujer real con cuerpo, de tú a tú; contesta como ella, sin pregunta al final.";
         }
         List<String> gem = p.geminiKeys();
-        if (!gem.isEmpty()) { try { Result r = viaGemini(ctx, gem, sys, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
+        if (net && !offErr && !gem.isEmpty()) { try { Result r = viaGemini(ctx, gem, sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) offErr = true; } }
         String srv = p.server();
-        if (!srv.isEmpty() && !o.json) { try { Result r = viaServer(ctx, srv, p.multi() ? "/agent" : "/chat", msgs); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
-        if (!vision && p.raw().getBoolean("polli", true)) { try { Result r = viaPolli(sys, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
-        if (last == null) throw new ProvErr("none", -1, "sin llaves");
+        if (net && !offErr && !srv.isEmpty() && !o.json) { try { Result r = viaServer(ctx, srv, p.multi() ? "/agent" : "/chat", msgs); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) offErr = true; } }
+        if (net && !offErr && !vision && p.raw().getBoolean("polli", true)) { try { Result r = viaPolli(sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
+        if (local) { try { Result r = viaLocal(ctx, o, msgs); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
+        if (o.lastRejected != null) { Result r = new Result(); r.text = o.lastRejected; r.via = "último intento"; r.errs.addAll(errs); return r; }
+        if (last == null) throw new ProvErr("none", -1, !net ? "sin internet" + (Llm.supported() ? " y sin modelo local bajado (Ajustes → Kira sin internet)" : "") : "sin llaves");
         ProvErr fin = new ProvErr(last.prov, last.status, String.join("\n", errs)); fin.refusal = last.refusal; throw fin;
     }
 

@@ -355,6 +355,7 @@ public class MainActivity extends Activity {
     private Item add(String role, String text, String via, boolean img) { return addItem(role, text, via, img, null, null, null); }
     private Item addItem(String role, String text, String via, boolean img, String sticker, String gimg, String src) {
         Item it = new Item(); it.role = role; it.text = text; it.via = via; it.t = System.currentTimeMillis(); it.img = img; it.sticker = sticker; it.gimg = gimg; it.src = src;
+        if (Stage.DEMO) android.util.Log.i("KiraSay", role + ": " + (sticker != null ? "[sticker " + sticker + "]" : (text == null ? "" : text.replace("\n", " ⏎ "))) + (gimg != null ? " [imagen]" : "") + (via != null && role.equals("assistant") ? "   ‹" + via + "›" : ""));
         items.add(it); while (items.size() > 400) items.remove(0);
         View v = bubble(it); list.addView(v); v.post(() -> animateIn(v, role.equals("user"))); scrollDown(); save(); return it;
     }
@@ -394,13 +395,13 @@ public class MainActivity extends Activity {
         // saludo si regresas después de 3 h
         long lastT = items.isEmpty() ? 0 : items.get(items.size() - 1).t;
         if (!greeted && prefs.flag("kira_first", true) && lastUserIndex() >= 0 && System.currentTimeMillis() - lastT > 3 * 3_600_000L) {
-            greeted = true; final long away = System.currentTimeMillis() - lastT; h.postDelayed(() -> kiraStarts(Brain.greetingHint(away)), 900);
+            greeted = true; final long away = System.currentTimeMillis() - lastT; h.postDelayed(() -> kiraStarts(Brain.greetingHint(away) + " " + Humano.spec(Humano.eff(prefs)).proactive), 900);
         }
         scheduleIdle();
     }
     @Override protected void onPause() { super.onPause(); resumed = false; Actions.inAppConfirmer = null; Actions.reporter = null; stage.setRunning(false); h.removeCallbacks(idleTick); if (listening) { voice.cancelListen(); setListening(false); } }
     @Override protected void onDestroy() { if (live == this) live = null; if (voice != null) voice.shutdown(); super.onDestroy(); }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleIntent(i); demoIfAsked(i); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleIntent(i); demoIfAsked(i); testHook(i); }
     private void handleIntent(Intent i) {
         if (i == null || i.getAction() == null) return;
         if (ACTION_LOOK.equals(i.getAction())) h.postDelayed(() -> startLook(null), 400);
@@ -414,7 +415,7 @@ public class MainActivity extends Activity {
     private final Runnable idleTick = () -> {
         if (!resumed || busy || idlePinged || !prefs.flag("kira_first", true) || callMode) return;
         if (input.length() > 0 || lastUserAt == 0) return;
-        idlePinged = true; kiraStarts(Brain.idleHint());
+        idlePinged = true; kiraStarts(Brain.idleHint() + " " + Humano.spec(Humano.eff(prefs)).proactive);
     };
     private void scheduleIdle() { h.removeCallbacks(idleTick); if (lastUserAt > 0 && !idlePinged) h.postDelayed(idleTick, 4 * 60_000L); }
 
@@ -428,8 +429,8 @@ public class MainActivity extends Activity {
     private void refreshStatus() {
         if (busy) { status.setText("escribiendo..."); return; }
         if (listening) { status.setText("🎙 te está escuchando…"); return; }
-        String[] m = Brain.mood(prefs.mood());
-        status.setText(prefs.mood().equals("auto") ? "en línea" : "en línea · " + m[2] + " " + m[1].toLowerCase(new Locale("es")));
+        String em = Humano.eff(prefs); String[] m = Brain.mood(em);
+        status.setText(prefs.mood().equals("auto") ? "en línea · ✨ " + m[2] + " " + Humano.spec(em).label : "en línea · " + m[2] + " " + Humano.spec(em).label);
     }
     private void toggleHands() {
         boolean p = !prefs.handsPaused(); prefs.setHandsPaused(p); if (p) Actions.cancel();
@@ -438,6 +439,27 @@ public class MainActivity extends Activity {
 
     // ================= vitrina: solo Kira, sin chat =================
     private View catcher;
+    /** SOLO build de prueba (Stage.DEMO): maneja el chat real por adb pa probar. En el APK de verdad no hace nada. */
+    private void testHook(Intent in) {
+        if (!Stage.DEMO || in == null) return;
+        if (in.hasExtra("t_keys")) { int[] n = new int[8]; for (String l : in.getStringExtra("t_keys").split(";")) { int e = l.indexOf('='); if (e < 1) continue; String pv = l.substring(0, e).trim(), k = l.substring(e + 1).trim(); int idx = n[pv.length() % 8]++; prefs.setSecret(Prefs.keyName(pv, idx), k); } android.util.Log.i("KiraTest", "llaves de prueba cargadas"); }
+        if (in.hasExtra("t_adult")) prefs.put("adult", in.getBooleanExtra("t_adult", false));
+        if (in.hasExtra("t_local_only")) prefs.put("local_only", in.getBooleanExtra("t_local_only", false));
+        if (in.hasExtra("t_model")) prefs.put("local_model", in.getStringExtra("t_model"));
+        if (in.hasExtra("t_polli")) prefs.put("polli", in.getBooleanExtra("t_polli", true));
+        if (in.hasExtra("t_mood")) { prefs.put("mood", in.getStringExtra("t_mood")); stage.setMood(Humano.eff(prefs)); refreshStatus(); }
+        if (in.getBooleanExtra("t_clear", false)) { items.clear(); save(); renderAll(); prefs.put("auto_mood", ""); prefs.put("auto_left", 0); }
+        String tool = in.getStringExtra("t_tool");
+        if (tool != null) { String[] a = tool.split("\\|");
+            if (a[0].equals("game")) { String[] g = Brain.game(a[1]); prefs.put("game", g[0]); prefs.put("game_left", 24); kiraStarts("Él quiere jugar a " + g[1] + ". Arráncalo tú ya con tu humor: da el primer turno."); }
+            else if (a[0].equals("surprise")) surprise();
+            else if (a[0].equals("draw")) send("dibuja " + a[1], null, false, false);
+            else if (a[0].equals("remind")) { Notes.remind(this, a[1], Integer.parseInt(a[2])); final String conf = Humano.reminderConfirm(Humano.eff(prefs), a[1], Integer.parseInt(a[2])); addItem("assistant", conf, "recordatorio", false, null, null, null); }
+            else if (a[0].equals("research")) send("investiga " + a[1], null, false, false);
+            else if (a[0].equals("hello")) kiraStarts(Brain.greetingHint(5 * 3_600_000L) + " " + Humano.spec(Humano.eff(prefs)).proactive);
+            else if (a[0].equals("idle")) kiraStarts(Brain.idleHint() + " " + Humano.spec(Humano.eff(prefs)).proactive); }
+        String say = in.getStringExtra("t_say"); if (say != null) h.postDelayed(() -> send(say, null, false, false), 600);
+    }
     private void demoIfAsked(Intent in) {
         if (!Stage.DEMO || in == null || !in.hasExtra("demo")) return;
         showcase(true);
@@ -499,22 +521,25 @@ public class MainActivity extends Activity {
         for (int i = 0; i < labels.length; i++) { labels[i] = Brain.MOODS[i][2] + "  " + Brain.MOODS[i][1]; if (Brain.MOODS[i][0].equals(prefs.mood())) cur = i; }
         new AlertDialog.Builder(this).setTitle("🎭 ¿Cómo quieres a Kira hoy?").setSingleChoiceItems(labels, cur, (d, w) -> {
             d.dismiss(); prefs.put("mood", Brain.MOODS[w][0]); stage.setMood(Brain.MOODS[w][0]); stage.gesture(Brain.MOODS[w][0].equals("celosa") ? "celosa" : Brain.MOODS[w][0].equals("tierna") || Brain.MOODS[w][0].equals("misteriosa") ? "coqueta" : "risa"); refreshStatus(); stage.burst(Brain.MOODS[w][2], 8);
-            if (!Brain.MOODS[w][0].equals("auto")) kiraStarts("Él te acaba de cambiar el humor a: " + Brain.MOODS[w][1] + ". Mándale UN mensaje corto ya con ese humor, sin decir que te lo cambió.");
+            if (!Brain.MOODS[w][0].equals("auto")) kiraStarts("Hoy andas con este humor: " + Brain.MOODS[w][1] + ". Mándale UN mensaje corto ya con ese humor (sin decir que te lo cambiaron). " + Humano.spec(Brain.MOODS[w][0]).proactive);
         }).show();
     }
     private void pickGame() {
         String[] labels = new String[Brain.GAMES.length];
         for (int i = 0; i < labels.length; i++) labels[i] = Brain.GAMES[i][2] + "  " + Brain.GAMES[i][1];
         new AlertDialog.Builder(this).setTitle("🎮 ¿A qué jugamos?").setItems(labels, (d, w) -> {
-            prefs.put("game", Brain.GAMES[w][0]); prefs.put("game_left", 24);
-            send(Brain.GAMES[w][3], null, false, false);
+            prefs.put("game", Brain.GAMES[w][0]); prefs.put("game_left", 24); stage.burst(Brain.GAMES[w][2], 6);
+            kiraStarts("Él quiere jugar a " + Brain.GAMES[w][1] + ". Arráncalo tú ya con tu humor: da el primer turno.");
         }).show();
     }
     private void surprise() {
-        if (prefs.adult()) { String s = Brain.pickScenario(this); stage.burst("😈", 8);
-            kiraStarts("Arranca TÚ este escenario de rol (entre adultos que consienten), como mensaje de WhatsApp en tu estilo, sin narrar acciones, y pregúntale qué hace él: " + s); }
-        else { String[] g = Brain.GAMES[rnd.nextInt(Brain.GAMES.length)]; prefs.put("game", g[0]); prefs.put("game_left", 24); stage.burst(g[2], 6);
-            kiraStarts("Propón TÚ de la nada jugar a: " + g[1] + ". " + g[4] + " Arranca el primer turno ya."); }
+        String m = Humano.eff(prefs); Humano.Spec sp = Humano.spec(m); int r = rnd.nextInt(10);
+        if (prefs.adult() && r < 4) { String sc = Brain.pickScenario(this); stage.burst("😈", 8);
+            kiraStarts("Arranca TÚ este escenario de rol (entre adultos que consienten) como mensaje de WhatsApp en tu humor, sin narrar acciones y sin hacerle una pregunta de formulario; déjalo en el aire pa que él siga: " + sc); }
+        else if (r < 6) { String[] g = Brain.GAMES[rnd.nextInt(Brain.GAMES.length)]; prefs.put("game", g[0]); prefs.put("game_left", 24); stage.burst(g[2], 6);
+            kiraStarts("De la nada se te antojó jugar a: " + g[1] + ". " + g[4] + " Propónselo a tu manera y arranca ya el primer turno."); }
+        else { stage.burst(sp.id.equals("auto") ? "✨" : Brain.mood(m)[2], 7);
+            kiraStarts("Sorpréndelo tú, a tu manera y con tu humor: " + sp.surprise + ". Un solo mensaje corto, natural, como si se te acabara de ocurrir; NO le preguntes \"qué quieres hacer\"."); }
     }
     private EditText dialogField(String hint) {
         EditText e = new EditText(this); e.setHint(hint); e.setTextColor(Color.WHITE); e.setHintTextColor(0xFF8F8A96);
@@ -536,8 +561,9 @@ public class MainActivity extends Activity {
         new AlertDialog.Builder(this).setTitle("⏰ Recuérdame").setView(c).setPositiveButton("Listo", (d, w) -> {
             String t = what.getText().toString().trim(); int m; try { m = Integer.parseInt(mins.getText().toString().trim()); } catch (Exception ex) { m = 0; }
             if (t.isEmpty() || m <= 0) { toast("Pon qué y en cuántos minutos"); return; }
-            Notes.remind(this, t, m); stage.burst("⏰", 5);
-            sys("⏰ Recordatorio en " + m + " min: " + t);
+            Notes.remind(this, t, m); stage.burst("⏰", 5); stage.gesture("atencion");
+            final String conf = Humano.reminderConfirm(Humano.eff(prefs), t, m);
+            h.postDelayed(() -> addItem("assistant", conf, "recordatorio", false, null, null, null), 350);
         }).setNegativeButton("Cancelar", null).show();
     }
     private void pickTheme() {
@@ -673,10 +699,12 @@ public class MainActivity extends Activity {
         } catch (Exception e) { toast("No pude guardarla: " + e.getClass().getSimpleName()); return null; }
     }
     private void drawImage(String prompt) {
-        String url = Brain.imageUrl(prompt + ", high quality, detailed", Math.abs(rnd.nextInt()));
-        String[] lines = {"va, ahí te va 🎨 dame tantito", "órale, déjame dibujarlo 😈", "a ver qué sale de mi cabecita 🖤", "chido, ahorita te lo hago ✨"};
-        addItem("assistant", lines[rnd.nextInt(lines.length)], "Pollinations", false, null, url, null);
-        stage.burst("🎨", 5);
+        String mood = Humano.eff(prefs);
+        String url = Brain.imageUrl(prompt + ", " + Humano.drawStyle(mood) + ", high quality, detailed", Math.abs(rnd.nextInt()));
+        addItem("assistant", Humano.drawLine(mood), "Pollinations", false, null, url, null);
+        stage.burst("🎨", 5); stage.gesture("atencion");
+        final String cap = Humano.drawCaption(mood);
+        h.postDelayed(() -> { if (!busy) { addItem("assistant", cap, "Pollinations", false, null, null, null); } }, 5200);
     }
 
     // ================= voz =================
@@ -779,10 +807,15 @@ public class MainActivity extends Activity {
         if (dq != null) {
             if (Ai.guard(dq, false) != null || Pattern.compile("(?i)\\b(desnud|sexy|sexo|porno|nude|bikini|lencer|encuerad|tetas|nalgas|hot)\\w*").matcher(dq).find())
                 { add("assistant", "nel, eso no lo dibujo 🙅 pídeme otra cosa y te la hago bien chida", "filtro", false); return; }
+            if (!Ai.online(this) || prefs.flag("local_only", false)) { requestReply(null, null, voiceIn, false, "\n(Te pidió que le dibujes \"" + dq + "\" pero ahorita no hay internet y dibujar lo necesita: díselo en tu voz, corto, y propón otra cosa.)", null); return; }
             drawImage(dq); return;
         }
         String phys = Brain.physical(text); if (phys != null) stage.burst(phys, 9);
         tone = Brain.detectTone(text);
+        if (prefs.mood().equals("auto")) { Humano.autoMood(prefs, text, prefs.adult()); stage.setMood(Humano.eff(prefs)); refreshStatus(); }
+        Object[] rm = image == null ? Humano.parseReminder(text) : null;
+        if (rm != null) { Notes.remind(this, (String) rm[0], (Integer) rm[1]); stage.burst("⏰", 5);
+            note += "\n(Acabas de programar en el cel un recordatorio para dentro de " + rm[1] + " minutos: \"" + rm[0] + "\". Confírmaselo en tu voz y con tu humor, corto. Te va a avisar con una notificación.)"; }
         Brain.updateProfile(this, text); Brain.autoMemory(this, text); Brain.learnLimits(this, text);
         if (prefs.adult() && Ai.minorSignal(text)) { prefs.put("adult", false); note += "\n(Se apagó el modo +18 porque salió algo de menores. Sigue normal y sin nada sexual.)"; }
         String q = image == null ? Brain.researchQuery(text) : null;
@@ -803,19 +836,33 @@ public class MainActivity extends Activity {
         requestReply(lu < 0 ? "[nota interna: saluda]" : null, null, false, false, "\n(Él pidió OTRA respuesta distinta a la anterior: cambia de enfoque y palabras.)", null);
     }
 
+    boolean curKeepQ; double curCapMul = 1;
     private void requestReply(String hiddenUser, String image, boolean voiceIn, boolean screen, String note, String research) {
         String now = new SimpleDateFormat("EEEE d 'de' MMMM yyyy, HH:mm", new Locale("es", "MX")).format(new Date());
-        StringBuilder extra = new StringBuilder();
+        final String mood = Humano.eff(prefs); final Humano.Spec sp = Humano.spec(mood);
+        StringBuilder extra = new StringBuilder(), lh = new StringBuilder(); boolean botQ = false;
         extra.append(HandsService.screenContext(this));
         extra.append("\nFecha y hora en su cel: ").append(now).append(".");
         String gid = prefs.str("game", ""); int left = prefs.num("game_left", 0);
-        if (!gid.isEmpty() && left > 0 && Brain.game(gid) != null) { extra.append("\nESTÁN JUGANDO: ").append(Brain.game(gid)[4]).append(" Si él dice que ya no o cambia de tema, sueltan el juego."); prefs.put("game_left", left - 1); }
+        boolean gameOn = !gid.isEmpty() && left > 0 && Brain.game(gid) != null;
+        curKeepQ = hiddenUser != null || gameOn; curCapMul = research != null ? 2.0 : 1.0;
+        if (gameOn) { String gi = "\nESTÁN JUGANDO: " + Brain.game(gid)[4] + " Tu estilo en este humor: " + sp.game + " Si él dice que ya no o cambia de tema, sueltan el juego.";
+            extra.append(gi); lh.append(gi); prefs.put("game_left", left - 1); }
         if (image != null) extra.append(screen ? "\nTe mandó una CAPTURA DE SU PANTALLA: dile qué ves y ayúdalo con lo que pidió, en tu estilo. Si hay datos privados (contraseñas, tarjetas), no los repitas." : "\nTe mandó una foto: coméntala como Kira, con detalle. Si aparece alguien que parece menor de edad, descríbelo solo neutral y nada sexual.");
         if (voiceIn) extra.append("\nVa a oír tu respuesta en voz alta: contesta corto, sin emojis ni símbolos.");
-        if (note != null) extra.append(note);
+        if (note != null) { extra.append(note); lh.append(note); }
+        if (hiddenUser == null && image == null && !gameOn) {
+            int lu0 = lastUserIndex(); String ut = lu0 >= 0 ? items.get(lu0).text : "";
+            String lenH = Humano.lengthHint(mood, ut, prefs.adult()); extra.append(lenH);
+            if (Humano.asksIfBot(ut)) { extra.append(Humano.BOTQ_HINT); lh.append(Humano.BOTQ_HINT); botQ = true; }
+            if (rnd.nextInt(7) == 0) { String ld = Humano.leadHint(); extra.append(ld); curKeepQ = true; }
+            List<String> am = Brain.autoMemories(this);
+            if (!am.isEmpty() && rnd.nextInt(5) == 0) { String cb = "\n(Si viene al caso, retoma esto que él te contó antes, como amiga que se acuerda: " + am.get(rnd.nextInt(am.size())) + ")"; extra.append(cb); }
+        }
+        lh.append(Brain.toneText(tone, prefs.adult()));
         final String sysBase = Brain.system(this, null, true, tone);
         final List<Ai.Msg> msgs = new ArrayList<>();
-        int from = Math.max(0, items.size() - 18);
+        int from = Math.max(0, items.size() - 24);
         for (int i = from; i < items.size(); i++) { Item it = items.get(i); if (it.role.equals("system")) continue;
             String tx = it.sticker != null ? "(sticker: " + it.sticker + ")" : it.gimg != null ? "(le mandaste una imagen que dibujaste)" + (it.text == null ? "" : " " + it.text) : it.text;
             boolean last = i == items.size() - 1; msgs.add(new Ai.Msg(it.role, tx, last && hiddenUser == null ? image : null)); }
@@ -823,27 +870,31 @@ public class MainActivity extends Activity {
         while (!msgs.isEmpty() && !msgs.get(0).role.equals("user")) msgs.remove(0);
         // fusiona turnos seguidos del mismo rol (algunos proveedores lo exigen)
         for (int i = msgs.size() - 1; i > 0; i--) if (msgs.get(i).role.equals(msgs.get(i - 1).role) && msgs.get(i).image == null && msgs.get(i - 1).image == null) { msgs.set(i - 1, new Ai.Msg(msgs.get(i).role, msgs.get(i - 1).text + "\n" + msgs.get(i).text)); msgs.remove(i); }
-        final Ai.Opts o = new Ai.Opts(); o.adult = prefs.adult(); if (prefs.intense()) o.max = 650;
-        final boolean multi = prefs.multi(), vis = image != null; final String ex = extra.toString();
+        final Ai.Opts o = new Ai.Opts(); o.adult = prefs.adult(); o.temp = sp.temp; o.max = sp.maxTok + (prefs.intense() ? 120 : 0);
+        o.check = botQ ? Humano::badBotQ : Humano::bad; o.localSys = Brain.systemLocal(this); o.stream = txt -> h.post(() -> liveUpdate(txt));
+        final boolean multi = prefs.multi(), vis = image != null; final String ex = extra.toString(); final String lhs = lh.toString();
         final Item lastUser = lastUserIndex() >= 0 ? items.get(lastUserIndex()) : null;
         setBusy(true);
         final long started = System.currentTimeMillis();
         exec.execute(() -> {
-            String exAll = ex; List<String> srcs = new ArrayList<>();
+            String exAll = ex, lhAll = lhs; List<String> srcs = new ArrayList<>();
             if (research != null) {
-                String found = Brain.webSearch(research, srcs);
-                exAll += found.isEmpty() ? "\n(Buscaste \"" + research + "\" en internet y no salió nada claro: dilo honesto y da lo que sepas sin inventar datos.)"
-                        : "\nINVESTIGASTE \"" + research + "\" EN INTERNET. Datos encontrados (úsalos, explícalo en tu estilo y corto, no inventes nada fuera de esto):\n" + found;
+                boolean canWeb = Ai.online(this) && !prefs.flag("local_only", false);
+                String found = canWeb ? Brain.webSearch(research, srcs) : "";
+                exAll += found.isEmpty() ? "\n(Buscaste \"" + research + "\" en internet y no salió nada claro o no hay conexión: dilo honesto y natural, y da lo que sepas sin inventar datos.)"
+                        : "\nINVESTIGASTE \"" + research + "\" EN INTERNET. Datos encontrados (úsalos, no inventes nada fuera de esto). Cuéntalo como Kira: " + sp.research + "\n" + found;
+                lhAll += found.isEmpty() ? "\n(No pudiste buscar en internet: dilo natural y da lo que sepas sin inventar datos.)" : "\nBuscaste \"" + research + "\". Datos (no inventes fuera de esto): " + (found.length() > 900 ? found.substring(0, 900) : found) + "\nCuéntalo corto: " + sp.research;
             }
+            o.localHints = lhAll;
             Ai.Result r = null; String err = null;
             try { r = multi ? Ai.agent(this, sysBase + exAll, msgs, o, vis) : Ai.complete(this, sysBase + exAll, msgs, o, vis); }
             catch (Ai.ProvErr e) { err = e.getMessage(); }
             final Ai.Result fr = r; final String fe = err; final String src = srcs.isEmpty() ? null : host(srcs);
-            long wait = Math.max(0, 700 - (System.currentTimeMillis() - started));
+            long wait = Math.max(0, 500 - (System.currentTimeMillis() - started));
             h.postDelayed(() -> {
                 if (fr == null) {
-                    setBusy(false);
-                    add("system", "⚠️ No pude contestar:\n" + (fe == null || fe.isEmpty() ? "error" : fe) + "\nRevisa tus llaves en ⋮ → Ajustes o intenta en un ratito.", null, false);
+                    clearLive(); setBusy(false);
+                    add("system", "⚠️ No pude contestar:\n" + (fe == null || fe.isEmpty() ? "error" : fe) + "\nRevisa tus llaves en ⋮ → Ajustes, o baja el modelo sin internet (Ajustes → 📴 Kira sin internet).", null, false);
                     if (callMode) { callMode = false; refreshChips(); }
                     return;
                 }
@@ -851,6 +902,22 @@ public class MainActivity extends Activity {
             }, wait);
         });
     }
+    // ---- texto en vivo (modelo del cel) ----
+    private View liveWrap;
+    private void liveUpdate(String raw) {
+        if (!busy) return;
+        String t = raw.replaceAll("(?s)ACCIONES:.*", "").replaceAll("\\[(reac|sticker):[^\\]]*\\]?", "").replaceAll("^\\s*(?i:kira)\\s*[:：]\\s*", "").trim();
+        if (t.isEmpty()) return;
+        if (liveWrap == null) {
+            Item tmp = new Item(); tmp.role = "assistant"; tmp.text = t; tmp.t = System.currentTimeMillis();
+            liveWrap = bubble(tmp); list.addView(liveWrap); typingRow.setVisibility(View.GONE);
+        } else {
+            LinearLayout b = (LinearLayout) ((FrameLayout) liveWrap).getChildAt(0);
+            if (b.getChildCount() > 0 && b.getChildAt(0) instanceof TextView) ((TextView) b.getChildAt(0)).setText(t);
+        }
+        scrollDown();
+    }
+    private void clearLive() { if (liveWrap != null) { list.removeView(liveWrap); liveWrap = null; } }
     static String host(List<String> urls) {
         List<String> out = new ArrayList<>();
         for (String u : urls) { try { String hst = Uri.parse(u).getHost(); if (hst != null && !out.contains(hst)) out.add(hst); } catch (Exception ignored) { } }
@@ -859,6 +926,7 @@ public class MainActivity extends Activity {
 
     /** Entrega la respuesta como varios mensajitos con "escribiendo…" entre ellos, reacciones y stickers. */
     private void deliver(Ai.Result fr, Item lastUser, boolean voiceIn, String src) {
+        clearLive(); final String mood = Humano.eff(prefs);
         Actions.Parsed p = Actions.parse(fr.text);
         String text = p.text;
         Matcher rm = REAC.matcher(text);
@@ -866,6 +934,9 @@ public class MainActivity extends Activity {
         String sticker = null; Matcher sm = STICKER.matcher(text);
         if (sm.find()) { sticker = sm.group(1).toLowerCase(Locale.ROOT); text = (text.substring(0, sm.start()) + text.substring(sm.end())).trim(); }
         text = text.replaceAll("\\[(reac|sticker):[^\\]]*\\]", "").trim();
+        text = Humano.polish(text, mood, curKeepQ, curCapMul);
+        if (sticker == null && !curKeepQ && p.actions.isEmpty()) sticker = Humano.stickerFor(mood, text);
+        if (reac == null && rnd.nextInt(9) == 0) reac = Humano.spec(mood).reac;
         if (text.isEmpty() && sticker == null && !p.actions.isEmpty()) text = "va, déjame hacerlo 😈";
         if (text.isEmpty() && sticker == null) text = "jaja";
         if (lastUser != null && reac == null && !tone.equals("neutral") && rnd.nextInt(4) == 0) reac = tone.equals("caliente") ? "🔥" : tone.equals("tierno") ? "❤️" : tone.equals("jugueton") ? "😂" : null;
@@ -873,12 +944,13 @@ public class MainActivity extends Activity {
         final List<String> parts = split(text);
         final String fsticker = STICKERS_SET(sticker) ? sticker : null; final String full = text;
         final Runnable[] step = new Runnable[1]; final int[] idx = {0};
+        final boolean wasLive = fr.local;
         step[0] = () -> {
             if (idx[0] < parts.size()) {
                 setBusy(false);
                 Item it = addItem("assistant", parts.get(idx[0]), fr.via, false, null, null, idx[0] == parts.size() - 1 ? src : null);
                 idx[0]++;
-                if (idx[0] < parts.size() || fsticker != null) { h.postDelayed(() -> setBusy(true), 200); h.postDelayed(step[0], 650 + Math.min(1600, parts.get(Math.min(idx[0], parts.size() - 1)).length() * 18)); return; }
+                if (idx[0] < parts.size() || fsticker != null) { h.postDelayed(() -> setBusy(true), 200); h.postDelayed(step[0], 450 + Math.min(2600, parts.get(Math.min(idx[0], parts.size() - 1)).length() * 40)); return; }
             } else if (fsticker != null) { setBusy(false); addItem("assistant", "", fr.via, false, fsticker, null, null); }
             setBusy(false);
             String gz = replyGesture(full); if (gz != null) stage.gesture(gz);
@@ -886,7 +958,7 @@ public class MainActivity extends Activity {
             if (!p.actions.isEmpty()) { hideKeyboard(); Actions.start(this, p.actions); }
             scheduleIdle();
         };
-        step[0].run();
+        h.postDelayed(step[0], wasLive || parts.isEmpty() ? 0 : Math.max(0, Math.min(1900, parts.get(0).length() * 30 - 500)));
     }
     static final Pattern G_LAUGH = Pattern.compile("(?i)(ja(ja)+|je(je)+|jsjs|\\bxd\\b|😂|🤣|😜|😝|te pasas|no mames|qué menso|tontito)");
     static final Pattern G_FLIRT = Pattern.compile("(?i)(😈|🔥|😘|💋|😏|🥵|guapo|rico|antoj|bes[oa]|provoc|travies|mi rey|papacito|ganas de ti)");
@@ -894,13 +966,13 @@ public class MainActivity extends Activity {
     static final Pattern G_JEALOUS = Pattern.compile("(?i)(celos|con quién (andas|estabas|hablas)|quién es esa|ni me hables|me vale|hmph|😒|😤|😠)");
     /** Qué gesto hace Kira según lo que contestó y su humor. */
     String replyGesture(String t) {
-        String m = prefs.mood();
+        String m = Humano.eff(prefs);
         if (G_JEALOUS.matcher(t).find() || (m.equals("celosa") && rnd.nextInt(3) == 0)) return "celosa";
         if (G_SAD.matcher(t).find()) return "triste";
         if (G_LAUGH.matcher(t).find()) return "risa";
         if ((prefs.adult() || m.equals("traviesa") || m.equals("intensa")) && G_FLIRT.matcher(t).find()) return "coqueta";
         if (m.equals("tierna") && rnd.nextInt(3) == 0) return "coqueta";
-        return rnd.nextInt(3) == 0 ? "reaccion" : null;
+        return Humano.gestureFor(m);
     }
     static boolean STICKERS_SET(String s) { if (s == null) return false; for (String x : STICKERS) if (x.equals(s)) return true; return false; }
     static List<String> split(String text) {
@@ -914,6 +986,12 @@ public class MainActivity extends Activity {
             out.add(text.trim()); return out;
         }
         for (String b : blocks) if (!b.trim().isEmpty()) out.add(b.trim());
+        if (out.size() == 1 && out.get(0).length() > 80 && out.get(0).length() < 280 && !out.get(0).contains("\n") && Humano.R.nextInt(3) == 0) {
+            String t0 = out.get(0); int mid = t0.length() / 2, best = -1;
+            Matcher mm = Pattern.compile("[.!?…]+\\s+").matcher(t0);
+            while (mm.find()) { if (best < 0 || Math.abs(mm.end() - mid) < Math.abs(best - mid)) best = mm.end(); }
+            if (best > 20 && t0.length() - best > 15) { out.clear(); out.add(t0.substring(0, best).trim()); out.add(t0.substring(best).trim()); }
+        }
         if (out.size() > 4) { List<String> m = new ArrayList<>(out.subList(0, 3)); m.add(String.join("\n\n", out.subList(3, out.size()))); return m; }
         return out;
     }

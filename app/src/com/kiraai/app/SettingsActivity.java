@@ -88,6 +88,8 @@ public class SettingsActivity extends Screen {
         body.addView(mv, Ui.lp(-1, -2));
         note("Tócala en el chat (donde no hay mensajes) o en ⋮ → 👀 Ver a Kira: reacciona distinto si le tocas la cabeza, el pelo o el cuerpo.");
 
+        localSection();
+
         // ---------- voz ----------
         body.addView(Ui.title(this, "🔊 Voz"));
         sw("🔊 Leer todas sus respuestas en voz alta", "voice", false, false);
@@ -122,8 +124,71 @@ public class SettingsActivity extends Screen {
                 .setPositiveButton("Borrar", (d, w) -> { MainActivity.resetChat(this); Toast.makeText(this, "Conversación reiniciada", Toast.LENGTH_SHORT).show(); }).setNegativeButton("No", null).show());
         refreshHints();
     }
-    @Override protected void onPause() { super.onPause(); p.put("persona_extra", persona.getText().toString().trim()); }
-    @Override protected void onDestroy() { voice.shutdown(); super.onDestroy(); }
+    @Override protected void onPause() { super.onPause(); h.removeCallbacks(localTick); p.put("persona_extra", persona.getText().toString().trim()); }
+    @Override protected void onDestroy() { voice.shutdown(); h.removeCallbacks(localTick); super.onDestroy(); }
+    @Override protected void onResume() { super.onResume(); h.removeCallbacks(localTick); if (localState != null) h.post(localTick); }
+
+    // ---------- Kira sin internet (modelo en el cel) ----------
+    private TextView localState; private ProgressBar localBar; private final List<Button> localBtns = new ArrayList<>(); private final List<Button> localPick = new ArrayList<>();
+    private final Runnable localTick = new Runnable() { @Override public void run() { refreshLocal(); Llm.Dl d = Llm.dl(); if ("run".equals(d.state)) h.postDelayed(this, 700); } };
+    private void localSection() {
+        body.addView(Ui.title(this, "📴 Kira sin internet"));
+        note("Un modelo de lenguaje que corre DENTRO de tu cel (llama.cpp + Qwen2.5 sin censura, solo adultos). Se baja una vez (usa WiFi) y no viene en el APK. Con internet Kira usa tus llaves/Pollinations; sin internet o si todo falla, contesta con este modelo, ya sin mandar nada fuera.");
+        localState = Ui.text(this, "", 14, Ui.LILAC); body.addView(localState);
+        localBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); localBar.setMax(1000); localBar.setVisibility(android.view.View.GONE); body.addView(localBar, Ui.lp(-1, -2));
+        for (final String[] m : Llm.MODELS) {
+            TextView d = Ui.text(this, m[1] + "\n" + m[5] + (m[0].equals(Llm.defaultModel(this)) ? "\n⭐ Recomendada para tu cel (según tu RAM)" : ""), 13, 0xFFBFAFD0); body.addView(d, Ui.lpm(this, -1, -2, 10));
+            LinearLayout r = Ui.row(this);
+            Button b = Ui.button(this, "", 0xFF6A1FA8); b.setTag(m[0]); localBtns.add(b); r.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
+            Button u = Ui.button(this, "", 0xFF2E2440); u.setTag(m[0]); localPick.add(u); LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1); lp.leftMargin = Ui.dp(this, 8); r.addView(u, lp);
+            body.addView(r, Ui.lpm(this, -1, -2, 4));
+            b.setOnClickListener(v -> localButton(m[0]));
+            u.setOnClickListener(v -> { p.put("local_model", m[0]); refreshLocal(); });
+        }
+        sw("📴 Solo local (nunca usar internet para contestar)", "local_only", false, false);
+        Button t = Ui.button(this, "🧪 Probar modelo del cel", 0xFF3A3340); body.addView(t, Ui.lpm(this, -1, -2, 8));
+        t.setOnClickListener(v -> testLocal(t));
+        note(Llm.supported() ? "Necesita ~2 GB de RAM libre (la rápida) o ~3 GB (la lista). Mientras piensa gasta batería; las primeras palabras tardan unos segundos y luego salen solitas." : "⚠️ Este cel no puede correrlo: " + Llm.whyNot() + ".");
+        refreshLocal();
+    }
+    private static String mb(long b) { return b >= 1_000_000_000L ? String.format(java.util.Locale.US, "%.2f GB", b / 1e9) : (b / 1_000_000) + " MB"; }
+    private void refreshLocal() {
+        Llm.Dl d = Llm.dl(); boolean run = "run".equals(d.state); String act = Llm.active(this);
+        StringBuilder sb = new StringBuilder();
+        if (!Llm.supported()) sb.append("No disponible en este cel.");
+        else if (run) sb.append("⬇️ Bajando ").append(Llm.model(d.id)[1]).append(": ").append(mb(d.done)).append(" de ").append(mb(d.total)).append(" (").append(d.total > 0 ? (int) (d.done * 100 / d.total) : 0).append("%)");
+        else if (act != null) sb.append("✅ Listo sin internet: ").append(Llm.model(act)[1]);
+        else sb.append("Todavía no hay modelo bajado.");
+        if ("err".equals(d.state)) sb.append("\n⚠️ ").append(d.err).append(" — toca Reanudar.");
+        localState.setText(sb.toString());
+        localBar.setVisibility(run ? android.view.View.VISIBLE : android.view.View.GONE); if (run && d.total > 0) localBar.setProgress((int) (d.done * 1000 / d.total));
+        for (Button b : localBtns) {
+            String id = (String) b.getTag(); boolean here = Llm.installed(this, id), mine = run && id.equals(d.id), part = Llm.partial(this, id) > 0;
+            b.setEnabled(Llm.supported() && (!run || mine));
+            b.setText(mine ? "✕ Cancelar" : here ? "🗑 Borrar (" + mb(Long.parseLong(Llm.model(id)[2])) + ")" : part ? "↻ Reanudar (" + mb(Llm.partial(this, id)) + ")" : "⬇ Bajar (" + mb(Long.parseLong(Llm.model(id)[2])) + ")");
+        }
+        for (Button u : localPick) { String id = (String) u.getTag(); boolean here = Llm.installed(this, id); u.setVisibility(here ? android.view.View.VISIBLE : android.view.View.INVISIBLE); u.setText(id.equals(act) ? "✓ En uso" : "Usar esta"); }
+    }
+    private void localButton(String id) {
+        Llm.Dl d = Llm.dl();
+        if ("run".equals(d.state) && id.equals(d.id)) { Llm.cancelDownload(); h.postDelayed(this::refreshLocal, 400); return; }
+        if (Llm.installed(this, id)) { new AlertDialog.Builder(this).setMessage("¿Borrar este modelo del cel? Luego se puede volver a bajar.").setPositiveButton("Borrar", (x, w) -> { Llm.delete(this, id); refreshLocal(); }).setNegativeButton("No", null).show(); return; }
+        Llm.startDownload(this, id); h.post(localTick);
+    }
+    private void testLocal(Button b) {
+        if (!Llm.ready(this)) { Toast.makeText(this, "Primero baja un modelo", Toast.LENGTH_SHORT).show(); return; }
+        b.setEnabled(false); b.setText("Pensando…");
+        new Thread(() -> {
+            String out; long t0 = System.currentTimeMillis();
+            try {
+                List<Ai.Msg> m = new ArrayList<>(); m.add(new Ai.Msg("user", "qué onda kira, cómo andas hoy?"));
+                String r = Llm.generate(this, Brain.systemLocal(this), m, "", 90, 0.95, null);
+                out = Humano.polish(r, Humano.eff(p), false, 1) + "\n\n" + Llm.stats() + " · " + (System.currentTimeMillis() - t0) / 1000 + " s";
+            } catch (Exception e) { out = "❌ " + e.getMessage(); }
+            final String fo = out;
+            runOnUiThread(() -> { b.setEnabled(true); b.setText("🧪 Probar modelo del cel"); if (isFinishing() || isDestroyed()) return; new AlertDialog.Builder(this).setTitle("Kira (sin internet)").setMessage(fo).setPositiveButton("Ok", null).show(); });
+        }).start();
+    }
 
     private void refreshVoice() {
         boolean inst = Voice.installed(this), neural = p.str("voice_engine", "neural").equals("neural");

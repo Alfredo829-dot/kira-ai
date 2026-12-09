@@ -2,7 +2,7 @@
 
 App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin servidor**: llama directo a **Groq** (primero, hasta 5 llaves rotando) y **Gemini** (respaldo) con tus llaves gratis, guardadas **cifradas solo en tu cel** (AES-GCM con clave del Android Keystore). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** ver [Releases](../../releases) → `KiraAI-1.2.0.apk` (las anteriores siguen ahí de respaldo)
+**Descarga:** ver [Releases](../../releases) → `KiraAI-1.4.0.apk` (las anteriores siguen ahí de respaldo)
 
 ## Qué trae
 - Chat estilo WhatsApp: Kira de fondo a pantalla completa, "en línea" / "escribiendo...", chip HOY, "••• Kira está escribiendo...", burbujas ~30% transparentes. La barra sube encima del teclado y el fondo NO se encoge.
@@ -14,6 +14,17 @@ App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin s
 - 👁 **Ojos**: MediaProjection con el permiso oficial; solo captura cuando tú pides (cámara 📹 arriba, "Kira, mira mi pantalla" o la notificación "👁 Mirar").
 - ✋ **Manos**: Servicio de Accesibilidad que lee el texto de pantalla y toca / desliza / escribe / atrás / inicio / recientes / abre apps. **Cada acción pide "¿Permitir?"** (en el chat o en una tarjeta encima de la otra app). Pausa en 1 toque: chip en el chat, notificación fija o mosaico "Manos Kira".
 - Herramientas: dictado, voz (TTS), modo manos libres (📞), copiar/compartir, alarma, temporizador, calendario, ajustes.
+
+## Nuevo en 1.4 — más humana + funciona sin internet
+- Kira habla como persona real (morra de 23, jerga MX, de tú a tú): ya no cierra cada mensaje con pregunta (máx ~1 de cada 5), no dice que es IA/bot/asistente, nunca dice "no tengo cuerpo" y habla de su cuerpo y su ropa tal como su imagen. Filtro (`Humano.java`) que quita preguntas de asistente, markdown, frases de bot o de superioridad; si una respuesta sale así se pide otra al siguiente modelo.
+- Los humores ahora mandan de verdad: cada uno tiene su voz, largo, emojis, tono +18, mensajes solos, gestos, stickers, y cambian cómo juega, sorprende, dibuja, investiga y te confirma los recordatorios (y el texto de la notificación). "Auto" elige humor según la plática y se queda un rato.
+- Mensajes en varias burbujas con tiempos de escritura humanos; a veces solo una reacción; a veces ella saca tema o se acuerda de algo que le contaste.
+- "recuérdame X en 10 minutos" escrito en el chat ya pone el recordatorio.
+- 📴 **Kira sin internet** (Ajustes): modelo abierto que corre DENTRO del cel con llama.cpp (JNI propio, `native/`). Se baja una vez desde Ajustes (se puede pausar/reanudar, con barra de avance) y no viene en el APK:
+  - ⚡ Rápida: Qwen2.5-1.5B-Instruct-abliterated Q4_K_M (~986 MB)
+  - 🧠 Más lista: Qwen2.5-3B-Instruct-abliterated Q4_K_M (~1.9 GB)
+  Con internet usa tus llaves; sin internet o si todo falla, contesta con el modelo del cel (genera de verdad, nada de respuestas guardadas). Switch "Solo local". Mismo personaje, mismos límites duros (21+, nada con menores).
+  Pide Android 9+ y un procesador ARM con "dotprod" (casi todos los de 2019 para acá).
 
 ## Nuevo en 1.3 — más movimientos (el fondo sigue quieto)
 - Respira, ladea y asiente la cabeza con pausas naturales; mueve la cadera y a veces los hombros.
@@ -46,6 +57,8 @@ App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin s
 - Más proveedores gratis: Groq x5 → OpenRouter x2 → Cohere → AIHubMix → Gemini x4 → servidor → Pollinations (sin llave).
 
 ## Licencias de terceros
+- llama.cpp (MIT), commit `0a59041`, compilado con el NDK (`native/build.sh arm64-v8a`), sale `third_party/kiralm/arm64-v8a/libkiralm.so`.
+- Modelos Qwen2.5 abliterated (GGUF de mradermacher en Hugging Face, se bajan desde la app): 1.5B es Apache-2.0; 3B usa la "Qwen Research License" (uso no comercial).
 - sherpa-onnx v1.13.8 (Apache-2.0) para la voz neural. Ver `third_party/README.md`.
 - Voz Piper `es_MX-claude-high` (Apache-2.0, HirCoir/Piper-TTS-Spanish).
 - Imágenes y texto de respaldo: Pollinations.ai (gratis, sin llave; pone marca de agua).

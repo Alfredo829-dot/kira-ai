@@ -71,8 +71,9 @@ public final class Notes {
             nm.createNotificationChannel(new NotificationChannel("kira_rec", "Recordatorios de Kira", NotificationManager.IMPORTANCE_HIGH));
             PendingIntent open = PendingIntent.getActivity(c, 7, new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
             String text = in.getStringExtra("text");
-            Notification n = new Notification.Builder(c, "kira_rec").setSmallIcon(R.drawable.ic_eye).setContentTitle("Kira 😈 te recuerda")
-                    .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text)).setAutoCancel(true).setContentIntent(open).build();
+            String[] vz = Humano.reminderNotif(Humano.eff(new Prefs(c)), text); String body = vz[1];
+            Notification n = new Notification.Builder(c, "kira_rec").setSmallIcon(R.drawable.ic_eye).setContentTitle(vz[0])
+                    .setContentText(body).setStyle(new Notification.BigTextStyle().bigText(body)).setAutoCancel(true).setContentIntent(open).build();
             nm.notify((int) (in.getLongExtra("id", 1) & 0x7fffffff), n);
             KiraLog.add("⏰ Recordatorio: " + text);
         }

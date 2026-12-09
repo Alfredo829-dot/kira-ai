@@ -27,3 +27,12 @@ third_party/*
 screens/v11/tmp.png
 test/http.log
 backup-v1.0/*.apk
+native/llama.cpp/
+native/venv/
+native/build-*
+native/out/
+native/*.log
+native/*.out
+test/models/
+test/range.log
+screens/v14/tmp*.png
