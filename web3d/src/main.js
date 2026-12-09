@@ -333,7 +333,7 @@ function updEyes(t, dt) {
 }
 
 // ---------------- bucle ----------------
-let last = performance.now(), fpsN = 0, fpsT = 0, bbT = 0;
+let last0 = performance.now(), last = performance.now(), fpsN = 0, fpsT = 0, bbT = 0;
 function step(dt) {
   if (!ready) return;
   S.t += dt; const t = S.t;
@@ -353,9 +353,12 @@ function step(dt) {
   renderer.render(scene, camera);
 }
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  if (S.running) { step(dt); fpsN++; fpsT += dt; bbT += dt;
-    if (fpsT > 5) { log('fps ' + (fpsN / fpsT).toFixed(1)); if (fpsN / fpsT < 22 && PR > 1) { PR = Math.max(1, PR - 0.25); renderer.setPixelRatio(PR); resize(); log('baja calidad PR ' + PR); } fpsN = 0; fpsT = 0; }
+  const dt = Math.min(0.06, (now - last) / 1000); last = now;
+  const wall = Math.min(1, (now - last0) / 1000); last0 = now;
+  if (S.running) { step(dt); fpsN++; fpsT += wall; bbT += dt;
+    if (fpsT > 5) { const f = fpsN / fpsT; log('fps ' + f.toFixed(1) + ' PR ' + PR);
+      const floor = f < 14 ? 0.75 : 1;   // cel lento: baja resolución interna hasta 0.75 pa que siga fluida
+      if (f < 24 && PR > floor) { PR = Math.max(floor, PR - 0.25); renderer.setPixelRatio(PR); resize(); log('baja calidad PR ' + PR); } fpsN = 0; fpsT = 0; }
     if (bbT > 0.5 && Native && Native.bbox) { bbT = 0; try { Native.bbox(window.kira.bbox().map((v) => v.toFixed(3)).join(',')); } catch (e) {} } }
   if (!window.__capture) requestAnimationFrame(frame);
 }
@@ -380,7 +383,7 @@ window.kira = {
   setAnimate(a) { S.animate = !!a; },
   setTalk(on) { S.talking = !!on; },
   setBusy(on) { S.busy = !!on; },
-  setRunning(on) { S.running = !!on; last = performance.now(); },
+  setRunning(on) { S.running = !!on; last = last0 = performance.now(); fpsN = 0; fpsT = 0; },
   setFrameY(y) { frameY = y; placeCamera(); },
   setQuality(q) { PR = Math.min(window.devicePixelRatio || 1, q); renderer.setPixelRatio(PR); resize(); },
   gesture, tap, step, flash,
