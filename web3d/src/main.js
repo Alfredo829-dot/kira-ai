@@ -87,7 +87,10 @@ function loadModel(url) {
           m.alphaTest = 0.4; m.transparent = false; m.side = THREE.DoubleSide; m.roughness = 0.62; m.metalness = 0; m.envMapIntensity = 0.25;
         } else if (/Hair_cap/.test(o.name)) { m.transparent = false; m.alphaTest = 0; m.roughness = 0.5; }
         else if (/Hair_braid/.test(o.name)) { m.roughness = 0.55; }
-        else { m.roughness = 0.52; m.envMapIntensity = 0.5; }
+        else { // piel: material físico con brillo suave tipo piel (sheen) para que no se vea plana
+          const pm = new THREE.MeshPhysicalMaterial({ map: m.map, roughness: 0.5, metalness: 0, envMapIntensity: 0.55,
+            sheen: 0.2, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffb8a8), specularIntensity: 0.6 });
+          o.material = pm; }
       }
     });
     model.updateMatrixWorld(true);
