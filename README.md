@@ -2,7 +2,7 @@
 
 App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin servidor**: llama directo a **Groq** (primero, hasta 5 llaves rotando) y **Gemini** (respaldo) con tus llaves gratis, guardadas **cifradas solo en tu cel** (AES-GCM con clave del Android Keystore). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** ver [Releases](../../releases) → `KiraAI-1.4.0.apk` (las anteriores siguen ahí de respaldo)
+**Descarga:** ver [Releases](../../releases) → `KiraAI-1.5.0.apk` (las anteriores siguen ahí de respaldo)
 
 ## Qué trae
 - Chat estilo WhatsApp: Kira de fondo a pantalla completa, "en línea" / "escribiendo...", chip HOY, "••• Kira está escribiendo...", burbujas ~30% transparentes. La barra sube encima del teclado y el fondo NO se encoge.
@@ -14,6 +14,15 @@ App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin s
 - 👁 **Ojos**: MediaProjection con el permiso oficial; solo captura cuando tú pides (cámara 📹 arriba, "Kira, mira mi pantalla" o la notificación "👁 Mirar").
 - ✋ **Manos**: Servicio de Accesibilidad que lee el texto de pantalla y toca / desliza / escribe / atrás / inicio / recientes / abre apps. **Cada acción pide "¿Permitir?"** (en el chat o en una tarjeta encima de la otra app). Pausa en 1 toque: chip en el chat, notificación fija o mosaico "Manos Kira".
 - Herramientas: dictado, voz (TTS), modo manos libres (📞), copiar/compartir, alarma, temporizador, calendario, ajustes.
+
+## Nuevo en 1.5 — Kira en 3D de verdad (rediseño)
+- Kira es ahora un **personaje 3D con huesos reales** (ya no se deforma una foto): máscara negra con ojos morados que brillan (estrella y espiral que gira) y sonrisa de dientes, coletas altas con mechones morados/blancos y trenzas largas, choker, top tipo bikini con arnés, short negro de rayas blancas y guantes sin dedos.
+- **Siempre de frente** viéndote: respira lento, se mece tantito, el pelo y las trenzas flotan con física de resortes; solo ladea o mira poquito y regresa al frente. Fondo morado quieto, plano medio (muslos pa arriba).
+- Gestos suaves y mezclados en eventos y al tocarla: saludo, risa, tímida, coqueta, celosa, triste, estirarse, baile, sentarse; toques en cabeza, pelo o cuerpo.
+- Los humores cambian la energía del idle y el **color de los ojos**; los ojos brillan más cuando habla, y ella sabe de qué color los trae.
+- Habla más de México (filtro quita España/voseo), de tú a tú, sabe cómo es su cuerpo nuevo.
+- Render: WebView + three.js offline dentro del APK (`app/assets/kira3d/`, fuente en `web3d/`), modelo hecho con Blender + MPFB2/MakeHuman (CC0) con scripts en `art3d/`. Baja la resolución sola si el cel va lento.
+- **Ajustes → Modo 2D ligero**: regresa a la Kira 2D de antes si tu cel se calienta o va lento.
 
 ## Nuevo en 1.4 — más humana + funciona sin internet
 - Kira habla como persona real (morra de 23, jerga MX, de tú a tú): ya no cierra cada mensaje con pregunta (máx ~1 de cada 5), no dice que es IA/bot/asistente, nunca dice "no tengo cuerpo" y habla de su cuerpo y su ropa tal como su imagen. Filtro (`Humano.java`) que quita preguntas de asistente, markdown, frases de bot o de superioridad; si una respuesta sale así se pide otra al siguiente modelo.
@@ -59,6 +68,7 @@ App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin s
 ## Licencias de terceros
 - llama.cpp (MIT), commit `0a59041`, compilado con el NDK (`native/build.sh arm64-v8a`), sale `third_party/kiralm/arm64-v8a/libkiralm.so`.
 - Modelos Qwen2.5 abliterated (GGUF de mradermacher en Hugging Face, se bajan desde la app): 1.5B es Apache-2.0; 3B usa la "Qwen Research License" (uso no comercial).
+- three.js r170 (MIT) para el 3D. Cuerpo base MakeHuman/MPFB2 (CC0).
 - sherpa-onnx v1.13.8 (Apache-2.0) para la voz neural. Ver `third_party/README.md`.
 - Voz Piper `es_MX-claude-high` (Apache-2.0, HirCoir/Piper-TTS-Spanish).
 - Imágenes y texto de respaldo: Pollinations.ai (gratis, sin llave; pone marca de agua).
