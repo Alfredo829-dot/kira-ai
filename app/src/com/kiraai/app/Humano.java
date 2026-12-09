@@ -297,6 +297,7 @@ public final class Humano {
         boolean ended = endsWithQuestion(t);
         if (ended && !allow) { String r = dropLastQuestion(t); if (r != null) t = r; ended = endsWithQuestion(t); }
         qRecent = ((qRecent << 1) | (ended ? 1 : 0)) & 31;
+        t = mexa(t);
         // largo
         int cap = (int) (sp.cap * (capMul <= 0 ? 1 : capMul) * 1.7);
         if (t.length() > cap) t = cutAt(t, cap);
@@ -307,6 +308,22 @@ public final class Humano {
         t = t.replaceAll("(?m)(?<![.!?…])\\.(\\s*(?:\\p{So}|\\p{Cs}|[️])*)$", "$1");
         if (R.nextDouble() < sp.typo) t = typo(t);
         return t.trim();
+    }
+    // ================= v1.5: que suene de México, no de España ni neutro =================
+    static final String[][] MX = {
+        {"\\bvale\\b(?=[,.!\\s]|$)", "va"}, {"\\bvaleee?\\b", "vaa"}, {"\\bgenial\\b", "chido"}, {"\\bguay\\b", "chido"},
+        {"\\bordenador\\b", "compu"}, {"\\bm[oó]vil\\b", "cel"}, {"\\bvosotros\\b", "ustedes"}, {"\\bmola mucho\\b", "está bien chido"}, {"\\bmola\\b", "está chido"},
+        {"\\bestupendo\\b", "chido"}, {"\\bmaravilloso\\b", "bien chido"}, {"\\bfant[aá]stico\\b", "chingón"}, {"\\bvaya\\b(?=[,!\\s])", "uy"},
+        {"\\bpor supuesto\\b", "obvio"}, {"\\bdesde luego\\b", "obvio"}, {"\\bde acuerdo\\b", "va"}, {"\\bjajajaja+\\b", "jajaja"},
+    };
+    static final Pattern[] MXP = new Pattern[MX.length];
+    static { for (int i = 0; i < MX.length; i++) MXP[i] = Pattern.compile(MX[i][0], F); }
+    /** Cambia palabras de España/neutro por las de aquí y a veces quita los ¿ ¡ de inicio (nadie los usa en WhatsApp). */
+    static String mexa(String t) {
+        if (t == null) return "";
+        for (int i = 0; i < MXP.length; i++) t = MXP[i].matcher(t).replaceAll(MX[i][1]);
+        if (R.nextDouble() < .7) t = t.replace("¿", "").replace("¡", "");
+        return t.replaceAll(" {2,}", " ");
     }
     static String stripAssistQ(String t) {
         String plain = t.replaceAll("[\\s\\p{So}\\p{Cs}️]+$", "");

@@ -108,10 +108,25 @@ public class MainActivity extends Activity {
         ImageView i = new ImageView(this); if (desc != null) i.setContentDescription(desc); i.setImageResource(res); int p = Ui.dp(this, 11); i.setPadding(p, p, p, p);
         i.setOnClickListener(l); i.setBackgroundResource(android.R.drawable.list_selector_background); return i;
     }
+    // ---- Kira 3D (v1.5). "Modo 2D ligero" en Ajustes la apaga y regresa a la Kira 2D de siempre ----
+    private Kira3D k3;
+    private void sync3D() {
+        boolean want = !prefs.flag("lite2d", false);
+        if (want && k3 == null) {
+            try {
+                k3 = new Kira3D(this); k3.setTalk(() -> voice != null && voice.speaking);
+                final Kira3D mine = k3;
+                k3.setOnFail(() -> { if (k3 == mine) { stage.attach3D(null); root.removeView(mine); mine.destroy(); k3 = null; toast("Kira 3D no jaló en este cel, puse la 2D"); } });
+                root.addView(k3, 1, new FrameLayout.LayoutParams(-1, -1));
+                stage.attach3D(k3);
+            } catch (Throwable e) { android.util.Log.w("Kira3D", "sin WebView: " + e); k3 = null; stage.attach3D(null); }
+        } else if (!want && k3 != null) { stage.attach3D(null); root.removeView(k3); k3.destroy(); k3 = null; }
+    }
     private void build() {
         root = new FrameLayout(this); root.setBackgroundColor(Ui.BG);
         stage = new Stage(this); stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true)); stage.setParticles(prefs.flag("particles", false)); stage.setMood(prefs.mood()); stage.setMotion(prefs.num("motion", 1)); stage.setTalk(() -> voice != null && voice.speaking);
         root.addView(stage, new FrameLayout.LayoutParams(-1, -1));
+        sync3D();
         content = Ui.col(this); root.addView(content, new FrameLayout.LayoutParams(-1, -1));
 
         // ---- barra de arriba estilo WhatsApp ----
@@ -386,7 +401,7 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume(); resumed = true; live = this;
         int v = prefs.raw().getInt("chat_ver", 0); if (v != chatVer) { chatVer = v; load(); }
-        stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true)); stage.setParticles(prefs.flag("particles", false)); stage.setMood(prefs.mood()); stage.setMotion(prefs.num("motion", 1)); stage.setRunning(true);
+        stage.setTheme(prefs.theme()); stage.setAnimate(prefs.flag("anim", true)); stage.setParticles(prefs.flag("particles", false)); stage.setMood(prefs.mood()); stage.setMotion(prefs.num("motion", 1)); sync3D(); stage.setRunning(true);
         Actions.inAppConfirmer = this::confirmCard;
         Actions.reporter = m -> h.post(() -> sys(m));
         for (String m : KiraLog.drain()) sys(m);
@@ -400,7 +415,7 @@ public class MainActivity extends Activity {
         scheduleIdle();
     }
     @Override protected void onPause() { super.onPause(); resumed = false; Actions.inAppConfirmer = null; Actions.reporter = null; stage.setRunning(false); h.removeCallbacks(idleTick); if (listening) { voice.cancelListen(); setListening(false); } }
-    @Override protected void onDestroy() { if (live == this) live = null; if (voice != null) voice.shutdown(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (live == this) live = null; if (voice != null) voice.shutdown(); if (k3 != null) { k3.destroy(); k3 = null; } super.onDestroy(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); handleIntent(i); demoIfAsked(i); testHook(i); }
     private void handleIntent(Intent i) {
         if (i == null || i.getAction() == null) return;
@@ -447,6 +462,8 @@ public class MainActivity extends Activity {
         if (in.hasExtra("t_local_only")) prefs.put("local_only", in.getBooleanExtra("t_local_only", false));
         if (in.hasExtra("t_model")) prefs.put("local_model", in.getStringExtra("t_model"));
         if (in.hasExtra("t_polli")) prefs.put("polli", in.getBooleanExtra("t_polli", true));
+        if (in.hasExtra("t_lite")) { prefs.put("lite2d", in.getBooleanExtra("t_lite", false)); sync3D(); stage.setRunning(true); }
+        if (in.hasExtra("t_gesture")) stage.gesture(in.getStringExtra("t_gesture"), 1f);
         if (in.hasExtra("t_mood")) { prefs.put("mood", in.getStringExtra("t_mood")); stage.setMood(Humano.eff(prefs)); refreshStatus(); }
         if (in.getBooleanExtra("t_clear", false)) { items.clear(); save(); renderAll(); prefs.put("auto_mood", ""); prefs.put("auto_left", 0); }
         String tool = in.getStringExtra("t_tool");

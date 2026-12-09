@@ -99,13 +99,20 @@ public class Stage extends View {
         {"chismosa", 3.6f, 0f, 1.5f, 3.4f, 3.8f, 1.2f, 3.5f, 1.25f, 4f},
     };
     private Object[] mood = MOODS[0];
-    public void setMood(String id) { for (Object[] m : MOODS) if (m[0].equals(id)) { mood = m; return; } mood = MOODS[0]; }
+    // ---- Kira 3D (v1.5): si está prendida, Stage solo pinta el fondo/partículas y le reenvía todo al 3D ----
+    private Kira3D k3;
+    public void attach3D(Kira3D k) { k3 = k; if (k != null) { k.js("kira.setMood(" + Kira3D.q(moodRaw) + ")"); k.js("kira.setMotion(" + motionLvl + ")"); k.js("kira.setAnimate(" + animate + ")"); k.js("kira.setRunning(" + running + ")"); } invalidate(); }
+    public boolean use3D() { return k3 != null && k3.ok(); }
+    private String moodRaw = "auto";
+    public void setMood(String id) { moodRaw = id == null ? "auto" : id; setMood0(id); if (use3D()) k3.js("kira.setMood(" + Kira3D.q(moodRaw) + ")"); }
+    private void setMood0(String id) { for (Object[] m : MOODS) if (m[0].equals(id)) { mood = m; return; } mood = MOODS[0]; }
     public String mood() { return (String) mood[0]; }
     private BooleanSupplier talk; public void setTalk(BooleanSupplier t) { talk = t; }
     private boolean particles; public void setParticles(boolean p) { particles = p; parts.clear(); invalidate(); }
     private float motionMul = 1f;
     /** 0 suave, 1 normal, 2 vivo */
-    public void setMotion(int level) { motionMul = level <= 0 ? 0.6f : level >= 2 ? 1.45f : 1f; }
+    private int motionLvl = 1;
+    public void setMotion(int level) { motionLvl = level; if (use3D()) k3.js("kira.setMotion(" + level + ")"); motionMul = level <= 0 ? 0.6f : level >= 2 ? 1.45f : 1f; }
     // estado de la animación
     private float tiltF, tiltFV, nodF, nodFV, breathPh, jaw, jawT; private long nextJaw;
     private float lookFrom, lookTo, nodFrom, nodTo, lookStart, lookDur = 1f, nextLookT, tNow, lastEvent, nextBored = 32f, nextShrug = 18f;
@@ -124,6 +131,7 @@ public class Stage extends View {
     }
     public void gesture(String id) { gesture(id, rnd.nextBoolean() ? 1f : -1f); }
     public void gesture(String id, float side) {
+        if (use3D()) { if (animate) k3.js("kira.gesture(" + Kira3D.q(id) + "," + side + ")"); return; }
         if (!animate || !rigOk) return;
         for (int i = gs.size() - 1; i >= 0; i--) if (gs.get(i).id.equals(id)) gs.remove(i);
         while (gs.size() > 3) gs.remove(0);
@@ -134,6 +142,7 @@ public class Stage extends View {
     }
     /** Toque sobre Kira (coords de pantalla). Regresa false si tocaste el fondo. */
     public boolean tap(float sx, float sy) {
+        if (use3D()) return animate && getWidth() > 0 && k3.tap(sx / getWidth(), sy / getHeight());
         if (!rigOk || !animate || s == 0) return false;
         float lx = (sx - ox) / s, ly = (sy - oy) / s - LAYER_Y;
         if (lx < 0 || ly < 0 || lx >= kira.getWidth() || ly >= kira.getHeight()) return false;
@@ -201,9 +210,9 @@ public class Stage extends View {
     }
 
     public void setTheme(String id) { if (th == theme(id) && bgCache != null) return; th = theme(id); parts.clear(); if (bgCache != null) { bgCache.recycle(); bgCache = null; } if (still != null) { still.recycle(); still = null; } invalidate(); }
-    public void setAnimate(boolean a) { if (a != animate) { animate = a; invalidate(); if (a && running) postInvalidateOnAnimation(); } }
-    public void setBusy(boolean b) { busy = b; }
-    public void setRunning(boolean r) { running = r; if (r) { lastFrame = 0; postInvalidateOnAnimation(); } }
+    public void setAnimate(boolean a) { if (use3D()) k3.js("kira.setAnimate(" + a + ")"); if (a != animate) { animate = a; invalidate(); if (a && running) postInvalidateOnAnimation(); } }
+    public void setBusy(boolean b) { if (b != busy && use3D()) k3.js("kira.setBusy(" + b + ")"); busy = b; }
+    public void setRunning(boolean r) { if (use3D()) k3.js("kira.setRunning(" + r + ")"); running = r; if (r) { lastFrame = 0; postInvalidateOnAnimation(); } }
     /** Lluvia de emojis (reacciones, besos, abrazos…). */
     public void burst(String emoji, int n) {
         float w = getWidth(), h = getHeight(); if (w == 0) return;
@@ -239,6 +248,15 @@ public class Stage extends View {
             pVig.setShader(new RadialGradient(w / 2f, h * 0.45f, Math.max(w, h) * 0.75f, new int[]{0x00000000, 0x00000000, 0x99000000}, new float[]{0f, 0.6f, 1f}, Shader.TileMode.CLAMP));
         }
         boolean anim = animate;
+        if (use3D()) {   // el fondo se queda quieto; Kira la pinta el WebView 3D encima
+            c.drawBitmap(bgCache, null, new RectF(0, 0, w, h), pBmp);
+            if (particles && anim) ambient(c, dt, w, h, true);
+            c.drawRect(0, 0, w, h, pVig);
+            if (particles && anim) ambient(c, dt, w, h, false);
+            drawBursts(c, dt);
+            if (running && ((particles && anim) || !bursts.isEmpty())) postInvalidateOnAnimation();
+            return;
+        }
         if (!anim) {
             if (still == null || still.getWidth() != w || still.getHeight() != h) {
                 if (still != null) still.recycle();

@@ -76,6 +76,7 @@ public class SettingsActivity extends Screen {
         // ---------- movimiento ----------
         body.addView(Ui.title(this, "💃 Movimiento de Kira"));
         sw("✨ Kira viva (se mueve, parpadea, reacciona)", "anim", true, false);
+        sw("🪶 Modo 2D ligero (Kira plana de antes; gasta menos pila. Apagado = Kira 3D)", "lite2d", false, false);
         final String[] lv = {"suave", "normal", "vivo"};
         TextView ml = Ui.text(this, "", 14, Color.WHITE); body.addView(ml, Ui.lpm(this, -1, -2, 8));
         SeekBar mv = new SeekBar(this); mv.setMax(2); mv.setProgress(Math.max(0, Math.min(2, p.num("motion", 1))));
@@ -86,7 +87,7 @@ public class SettingsActivity extends Screen {
             @Override public void onStopTrackingTouch(SeekBar sb) { p.put("motion", sb.getProgress()); }
         });
         body.addView(mv, Ui.lp(-1, -2));
-        note("Tócala en el chat (donde no hay mensajes) o en ⋮ → 👀 Ver a Kira: reacciona distinto si le tocas la cabeza, el pelo o el cuerpo.");
+        note("Tócala en el chat (donde no hay mensajes) o en ⋮ → 👀 Ver a Kira: reacciona distinto si le tocas la cabeza, el pelo o el cuerpo. En 3D siempre te ve de frente; si tu cel se calienta o va lento, prende el modo 2D ligero.");
 
         localSection();
 

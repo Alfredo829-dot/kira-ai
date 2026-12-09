@@ -36,3 +36,18 @@ native/*.out
 test/models/
 test/range.log
 screens/v14/tmp*.png
+# v1.5: modelos/intermedios pesados (se regeneran con los scripts de art3d/ y art/v15/)
+art/v15/models/
+art/v15/up4.png
+art3d/*.blend1
+art3d/s1.blend
+art3d/posed.npz
+art3d/frames/
+web3d/node_modules/
+art/v15/*.jpg
+art/v15/*.png
+art/v15/*.mp4
+art3d/*.png
+!art3d/eye_*.png
+art3d/kira3d.blend
+__pycache__/
