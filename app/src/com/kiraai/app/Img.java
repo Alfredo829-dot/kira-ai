@@ -31,6 +31,7 @@ final class Img {
     static final String NOUN = "(?:fot(?:it)?[oa]\\w*|fotograf[ií]a\\w*|imagen(?:es)?|selfies?|pics?|dibujos?|retratos?)";
     static final Pattern VERB_NOUN = Pattern.compile("\\b" + VERB + "\\s+(?:[a-záéíóúñ]+\\s+){0,3}?" + NOUN + "\\b(.*)$", CI);
     static final Pattern NOUN_HER = Pattern.compile("\\b" + NOUN + "\\s+(?:tuya|tuyas|de\\s+ti|de\\s+tu\\s+\\w+|donde\\s+\\w+)\\b(.*)$", CI);
+    static final Pattern SEE_LOOSE = Pattern.compile("\\b(?:mu[eé]stra\\w*|ens[eé][ñn]a\\w*|deja\\w*\\s+ver|d[eé]jame\\s+ver|ver|verte|veo|veas|visual)\\b.{0,40}\\b(?:c[oó]mo\\s+(?:andas|est[aá]s|te\\s+ves|luces)|tu\\s+(?:cara|carita|outfit|look|cuerpo|ropa))\\b|\\b(?:mu[eé]stra\\w*|ens[eé][ñn]a\\w*)\\s+(?:a\\s+)?ti\\b|\\balgo\\s+visual\\b", CI);
     static final Pattern SEE_HER = Pattern.compile("\\b(?:qui[eé]ro|quisiera|d[eé]jame|puedo|d[eé]jame)\\s+verte\\b(?!\\s+(?!porfa|ya|ahora|wey|hoy|por|en\\b)[a-záéíóúñ]+)|\\bc[oó]mo\\s+(?:te\\s+ves|est[aá]s\\s+vestida|andas\\s+vestida|te\\s+ves\\s+hoy)\\b|\\b(?:qui[eé]ro|d[eé]jame)\\s+ver\\s+(?:tu\\s+(?:cara|outfit|look|ropa)|c[oó]mo\\s+(?:te\\s+ves|est[aá]s\\s+vestida|andas))\\b|\\bens[eé][ñn][ae]\\w*\\s+(?:c[oó]mo\\s+te\\s+ves|tu\\s+(?:cara|outfit|look))\\b|\\bselfie\\b", CI);
 
     /** null si no pide foto; si sí, {detalle de lo que pide (o ""), "ella"|"otra"}. Detección amplia en jerga MX, con o sin acentos. */
@@ -40,7 +41,7 @@ final class Img {
         Matcher m = VERB_NOUN.matcher(t); String what = null;
         if (m.find()) what = m.group(1);
         else if ((m = NOUN_HER.matcher(t)).find()) what = m.group(1);
-        else if (SEE_HER.matcher(t).find()) what = "";
+        else if (SEE_HER.matcher(t).find() || SEE_LOOSE.matcher(t).find()) what = "";
         else if ((m = DRAW2.matcher(t)).find()) what = m.group(1);
         if (what == null) return null;
         what = what.replaceAll("^\\s*(?:de\\s+|del\\s+|con\\s+|en\\s+|donde\\s+)?", "").replaceAll("[?!.¿¡]+$", "").trim();
@@ -55,7 +56,7 @@ final class Img {
     static boolean wantsSee(String t) {
         if (t == null) return false;
         if (request(t) != null) return true;
-        return Pattern.compile("\\b(?:mu[eé]stra\\w*|ens[eé][ñn]a\\w*|ver|verte|veo|veas|visual)\\b.{0,40}\\b(?:c[oó]mo\\s+(?:andas|est[aá]s|te\\s+ves|luces)|tu\\s+(?:cara|carita|outfit|look|cuerpo|ropa)|ti)\\b|\\b(?:c[oó]mo\\s+(?:andas|luces))\\b|\\balgo\\s+visual\\b", CI).matcher(t).find();
+        return SEE_LOOSE.matcher(t).find();
     }
     static boolean blocked(String t) { return NUDE.matcher(t).find() || Ai.SEXY.matcher(t).find() || Ai.minorSignal(t) || Ai.guard(t, false) != null; }
 
