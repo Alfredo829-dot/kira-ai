@@ -754,14 +754,15 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         String fotoTag = null; Matcher fm = FOTO_TAG.matcher(text);
         if (fm.find()) { fotoTag = fm.group(1).trim(); text = (text.substring(0, fm.start()) + " " + text.substring(fm.end())).trim(); }
         String lastUserText = lastUser != null && lastUser.text != null ? lastUser.text : "";
-        if (fotoTag == null && !lastUserText.isEmpty() && IMAGINE.matcher(text).find()) {
-            String[] rq = Img.request(lastUserText);
+        boolean userAskedLast = !items.isEmpty() && items.get(items.size() - 1).role.equals("user");
+        if (fotoTag == null && userAskedLast && !lastUserText.isEmpty() && Img.wantsSee(lastUserText)) {   // pidió ver algo y el modelo no puso la etiqueta
+            String[] rq = Img.request(lastUserText); if (rq == null) rq = new String[]{"", "ella"};
             if (rq != null && !Img.blocked(lastUserText) && !Img.blocked(text)) { fotoTag = rq[0].isEmpty() ? "casual selfie looking at camera, playful smile" : rq[0]; if (rq[1].equals("otra")) fotoTag = "OBJ:" + fotoTag; }
         }
         if (fotoTag != null && (Img.blocked(fotoTag) || Img.blocked(lastUserText))) { fotoTag = null; if (text.isEmpty()) text = Humano.pick(PHOTO_NO); }
-        if (fotoTag != null && IMAGINE.matcher(text).find()) {   // quita "imagínate que estoy así…" si ya va la foto
+        if (fotoTag != null && (IMAGINE.matcher(text).find() || Ai.isRefusal(text))) {   // quita "imagínate que estoy así…" si ya va la foto
             StringBuilder kb = new StringBuilder();
-            for (String q : text.split("(?<=[.!?…])\\s*|\\n+")) if (!q.isEmpty() && !IMAGINE.matcher(q).find()) kb.append(q).append(' ');
+            for (String q : text.split("(?<=[.!?…])\\s*|\\n+")) if (!q.isEmpty() && !IMAGINE.matcher(q).find() && !Ai.isRefusal(q)) kb.append(q).append(' ');
             text = kb.toString().trim();
         }
         text = Humano.polish(text, mood, curKeepQ, curCapMul);
