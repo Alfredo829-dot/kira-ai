@@ -88,6 +88,38 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         setContentView(root);
         if (Cfg.DEMO) demo = new DemoLock(this, this);
         testHook(getIntent());
+        handleShare(getIntent());
+    }
+
+    // ================= fotos compartidas hacia Kira (desde Gemini u otra app) =================
+    private Intent pendingShare;
+    private void handleShare(Intent in) {
+        if (in == null) return;
+        String a = in.getAction();
+        if (!Intent.ACTION_SEND.equals(a) && !Intent.ACTION_SEND_MULTIPLE.equals(a)) return;
+        pendingShare = in; setIntent(new Intent(this, MainActivity.class));
+    }
+    private void receiveShared() {
+        Intent in = pendingShare; pendingShare = null; if (in == null) return;
+        java.util.List<Uri> us = new ArrayList<>();
+        try {
+            if (Intent.ACTION_SEND_MULTIPLE.equals(in.getAction())) { java.util.List<Uri> l = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (l != null) us.addAll(l); }
+            else { Uri u = in.getParcelableExtra(Intent.EXTRA_STREAM); if (u != null) us.add(u); }
+            if (us.isEmpty() && in.getClipData() != null) for (int i = 0; i < in.getClipData().getItemCount(); i++) { Uri u = in.getClipData().getItemAt(i).getUri(); if (u != null) us.add(u); }
+        } catch (Exception ignored) { }
+        if (us.isEmpty()) return;
+        if (locked()) { toast("La demo está bloqueada"); return; }
+        final java.util.List<Uri> list0 = us.size() > 4 ? us.subList(0, 4) : us;
+        imgExec.execute(() -> {
+            java.util.List<String> keys = new ArrayList<>();
+            for (Uri u : list0) { String k = Img.importUri(this, u); if (k != null) keys.add(k); }
+            h.post(() -> {
+                if (keys.isEmpty()) { add("assistant", "uy, esa foto no me llegó bien 😩 ¿me la compartes otra vez?", "compartida"); return; }
+                prefs.put("gem_pending", "");
+                for (String k : keys) addItem("assistant", Humano.pick(GEM_GOT), "gemini", k, null);
+                stage.burst("📸", 6);
+            });
+        });
     }
     int accent() { return Stage.accent(prefs.theme()); }
 
@@ -325,6 +357,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         stage.setAnimate(prefs.flag("anim", true)); stage.setMood(Humano.eff(prefs)); stage.setRunning(true);
         refreshStatus();
         if (demo != null) demo.resume();
+        receiveShared();
         long lastT = items.isEmpty() ? 0 : items.get(items.size() - 1).t;
         if (!greeted && prefs.flag("kira_first", true) && lastUserIndex() >= 0 && System.currentTimeMillis() - lastT > 3 * 3_600_000L) {
             greeted = true; final long away = System.currentTimeMillis() - lastT; h.postDelayed(() -> kiraStarts(Brain.greetingHint(away) + " " + Humano.spec(Humano.eff(prefs)).proactive), 900);
@@ -333,7 +366,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     }
     @Override protected void onPause() { super.onPause(); resumed = false; stage.setRunning(false); h.removeCallbacks(idleTick); if (demo != null) demo.pause(); }
     @Override protected void onDestroy() { if (live == this) live = null; stage.release(); super.onDestroy(); }
-    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); testHook(i); }
+    @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); testHook(i); handleShare(i); if (resumed) receiveShared(); }
 
     private final Runnable idleTick = () -> {
         if (!resumed || busy || idlePinged || !prefs.flag("kira_first", true) || locked()) return;
@@ -509,16 +542,36 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     private static final String[] PHOTO_OTHER = {"va, ahí te va 🎨", "órale, mira", "a ver qué tal quedó", "ten, chécalo"};
     private static final String[] PHOTO_FAIL = {"chale, se me trabó la cámara 😩 pídemela otra vez en un ratito", "uy no cargó wey, el internet anda de malas. luego te la mando", "nel, no salió la foto 😒 al rato lo intento otra vez"};
     private static final String[] PHOTO_NO = {"jaja nel, esas fotos no las mando 😏 pídeme otra cosa", "uy no wey, de esas no. pero una normal sí te la mando", "eso se queda en tu imaginación jaja 😈"};
-    private void photo(String what, boolean her) {
+    private static final Pattern FOTO_TAG = Pattern.compile("\\[\\s*(?:FOTO|PHOTO|IMG|IMAGEN)\\s*:\\s*([^\\]\\n]{0,400})\\]?", Pattern.CASE_INSENSITIVE);
+    private static final Pattern IMAGINE = Pattern.compile("(?i)\\b(imag[ií]na(?:te)?|imaginaci[oó]n|no puedo (?:mandar|enviar|mandarte|enviarte) (?:fotos|im[aá]genes)|no tengo c[aá]mara)\\b");
+    private static final String[] GEM_WAIT = {"va, dame un segundo 😏", "órale, deja me tomo la foto 📸", "sale, ahorita te la paso 😏", "va va, dame tantito 📸"};
+    private static final String[] GEM_GOT = {"ahí te va 📸", "ya quedó 😏", "mira nomás 📸", "ten, pa que no me extrañes jaja", "lista 💜"};
+    private static boolean geminiEngine(Prefs p) { return !Cfg.DEMO && p.str("photo_engine", "link").equals("gemini"); }
+
+    /** Motor "Gemini (mi app)": Kira contesta en personaje, se copia el prompt y se abre la app oficial de Gemini (o gemini.google.com). */
+    private void geminiPhoto(String prompt) {
+        prefs.put("gem_pending", String.valueOf(System.currentTimeMillis()));
+        add("assistant", Humano.pick(GEM_WAIT), "gemini");
+        try { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Kira", prompt)); } catch (Exception ignored) { }
+        boolean ok = false;
+        try { Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, prompt).setPackage("com.google.android.apps.bard"); startActivity(i); ok = true; } catch (Exception ignored) { }
+        if (!ok) try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com/app"))); } catch (Exception ignored) { }
+        toast("Prompt copiado, pégalo si no aparece");
+    }
+
+    private void photo(String what, boolean her) { photoPrompt(Img.prompt(what, her), her); }
+    private void photoPrompt(final String prompt, boolean her) {
+        if (geminiEngine(prefs)) { geminiPhoto(prompt); return; }
         final String key = "k" + System.currentTimeMillis() + rnd.nextInt(1000);
         final long seed = Math.abs(rnd.nextInt(1_000_000));
-        final String prompt = Img.prompt(what, her);
         Item it = addItem("assistant", "", her ? "foto de Kira" : "imagen", key, null);
         it.text = ""; stage.burst("📸", 5);
         imgExec.execute(() -> {
             File f = Img.fetch(this, prompt, seed, key);
+            if (f == null) { try { Thread.sleep(2000); } catch (InterruptedException ignored) { } f = Img.fetch(this, prompt, seed, key); }   // un reintento
+            final File ff = f;
             h.post(() -> {
-                if (f == null) { items.remove(it); if (it.view != null) list.removeView(it.view); save(); add("assistant", Humano.pick(PHOTO_FAIL), "imagen falló"); return; }
+                if (ff == null) { items.remove(it); if (it.view != null) list.removeView(it.view); save(); add("assistant", Humano.pick(PHOTO_FAIL), "imagen falló"); return; }
                 it.text = Humano.pick(her ? PHOTO_HER : PHOTO_OTHER); save();
                 int i = list.indexOfChild(it.view); if (i >= 0) { list.removeViewAt(i); View nv = bubble(it); list.addView(nv, i); }
                 scrollDown();
@@ -576,10 +629,10 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         // ---- comandos locales ----
         String mem = Memories.parseCommand(text); String note = "";
         if (mem != null) { Memories.add(this, mem); note = "\n(Acabas de guardar este recuerdo en el cel: \"" + mem + "\". Confírmaselo natural y corto.)"; stage.burst("💜", 6); }
-        String g = Ai.guard(text, prefs.adult());
-        if (g != null) { add("assistant", g, "filtro"); return; }
         // ---- fotos ----
         String[] pr = Img.request(text);
+        String g = Ai.guard(text, prefs.adult());
+        if (g != null && !(pr != null && !Img.blocked(text))) { add("assistant", g, "filtro"); return; }
         if (pr != null) {
             if (Img.blocked(text)) { h.postDelayed(() -> add("assistant", Humano.pick(PHOTO_NO), "filtro"), 600); return; }
             photo(pr[0], pr[1].equals("ella")); scheduleIdle(); return;
@@ -698,6 +751,14 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         Matcher rm = REAC.matcher(text);
         String reac = null; if (rm.find()) { reac = rm.group(1).trim(); text = text.substring(rm.end()); }
         text = text.replaceAll("\\[(reac|sticker):[^\\]]*\\]", "").trim();
+        String fotoTag = null; Matcher fm = FOTO_TAG.matcher(text);
+        if (fm.find()) { fotoTag = fm.group(1).trim(); text = (text.substring(0, fm.start()) + " " + text.substring(fm.end())).trim(); }
+        String lastUserText = lastUser != null && lastUser.text != null ? lastUser.text : "";
+        if (fotoTag == null && !lastUserText.isEmpty() && IMAGINE.matcher(text).find()) {
+            String[] rq = Img.request(lastUserText);
+            if (rq != null && !Img.blocked(lastUserText) && !Img.blocked(text)) { fotoTag = rq[0].isEmpty() ? "casual selfie looking at camera, playful smile" : rq[0]; if (rq[1].equals("otra")) fotoTag = "OBJ:" + fotoTag; }
+        }
+        if (fotoTag != null && (Img.blocked(fotoTag) || Img.blocked(lastUserText))) { fotoTag = null; if (text.isEmpty()) text = Humano.pick(PHOTO_NO); }
         text = Humano.polish(text, mood, curKeepQ, curCapMul);
         if (reac == null && rnd.nextInt(9) == 0) reac = Humano.spec(mood).reac;
         if (text.isEmpty()) text = "jaja";
@@ -705,7 +766,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         if (lastUser != null && reac != null && lastUser.reac == null) { final String fr2 = reac; final Item lu = lastUser; h.postDelayed(() -> setReaction(lu, fr2), 250); }
         final List<String> parts = split(text);
         final Runnable[] step = new Runnable[1]; final int[] idx = {0};
-        final boolean wasLive = fr.local;
+        final boolean wasLive = fr.local; final String ft = fotoTag;
         step[0] = () -> {
             if (locked()) { setBusy(false); return; }
             if (idx[0] < parts.size()) {
@@ -715,6 +776,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
                 if (idx[0] < parts.size()) { h.postDelayed(() -> setBusy(true), 200); h.postDelayed(step[0], 450 + Math.min(2600, parts.get(idx[0]).length() * 40)); return; }
             }
             setBusy(false);
+            if (ft != null) { boolean other = ft.startsWith("OBJ:"); String w = other ? ft.substring(4).trim() : ft; photoPrompt(Img.prompt(w, !other), !other); }
             scheduleIdle();
         };
         h.postDelayed(step[0], wasLive || parts.isEmpty() ? 0 : Math.max(0, Math.min(1900, parts.get(0).length() * 30 - 500)));

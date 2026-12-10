@@ -1,6 +1,7 @@
 package com.kiraai.app;
 
 import android.content.Context;
+import android.net.Uri;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
@@ -93,6 +94,25 @@ final class Img {
             return tmp.renameTo(out);
         } catch (Exception e) { return false; } finally { if (c != null) c.disconnect(); }
     }
+    /** Guarda una imagen compartida (Gemini, galería…) como jpg en filesDir/img. Devuelve la llave o null. */
+    static String importUri(Context c, Uri u) {
+        String key = "g" + System.currentTimeMillis() + (int) (Math.random() * 1000);
+        File out = file(c, key), tmp = new File(out.getPath() + ".tmp");
+        try (InputStream in = c.getContentResolver().openInputStream(u); FileOutputStream fo = new FileOutputStream(tmp)) {
+            if (in == null) return null; byte[] b = new byte[16384]; int n; long tot = 0;
+            while ((n = in.read(b)) > 0) { fo.write(b, 0, n); tot += n; if (tot > 40_000_000L) break; }
+        } catch (Exception e) { tmp.delete(); return null; }
+        BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeFile(tmp.getPath(), o);
+        if (o.outWidth <= 0) { tmp.delete(); return null; }
+        String mime = o.outMimeType == null ? "" : o.outMimeType;
+        if (mime.equals("image/png") || mime.equals("image/webp")) {   // recomprimir a jpg (más ligero) y respetar tamaño
+            Bitmap bm = load(tmp, 1600);
+            try (FileOutputStream fo = new FileOutputStream(out)) { bm.compress(Bitmap.CompressFormat.JPEG, 92, fo); } catch (Exception e) { tmp.delete(); return null; }
+            tmp.delete();
+        } else if (!tmp.renameTo(out)) return null;
+        return key;
+    }
+
     static Bitmap load(File f, int maxSide) {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeFile(f.getPath(), o);
         int s = 1; while (Math.max(o.outWidth, o.outHeight) / (s * 2) >= maxSide) s *= 2;
