@@ -2,7 +2,7 @@
 
 App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp oscuro. **Puro chat.** Sin servidor propio: llama directo a proveedores gratis con TUS llaves (cifradas solo en tu cel). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** [Releases](../../releases) → `KiraAI-1.5.0.apk` (completa) y `KiraAI-Demo-1.5.0.apk` (demo de 30 min). Las anteriores siguen ahí.
+**Descarga:** [Releases](../../releases) → `KiraAI-1.5.1.apk` (completa) y `KiraAI-Demo-1.5.1.apk` (demo de 30 min). Las anteriores siguen ahí.
 
 ## Nuevo en 1.5 — puro chat
 **Se quitó** (pesaba, fallaba o pedía cosas de paga): voz (TTS, micrófono, zip de voz sherpa), visión / mandar fotos o archivos, Ojos (captura de pantalla), Manos (accesibilidad), llamadas, recordatorios/alarma, notas, dibujar con botón, stickers viejos, gestos 2D/3D, servidor y modo multiagente. Permisos: solo INTERNET, ACCESS_NETWORK_STATE y guardar en galería (Android ≤ 9). APK: 14 MB → 3.5 MB.
@@ -14,6 +14,12 @@ App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp os
 - **Avatar en video** que se repite en loop (silenciado). Si el video falla, queda la foto fija. ⋮ → Color del chat → "Kira quieta" para ahorrar batería.
 - **Psicología de plática invisible** en el prompt (`Brain.PSICO`): espejo, ganchos de curiosidad, tira-y-afloja juguetón, validación profunda, complicidad. Nunca lo menciona.
 - **Fotos por chat**, sin botones: "mándame foto de…", "hazme una imagen de…", "mándame una foto tuya". Sale burbuja "Kira está tomando la foto…" y luego la imagen. Tócala = pantalla completa + 💾 Guardar en galería (Pictures/Kira). Fotos de ella = su look, siempre adulta y vestida; packs/desnudos se rechazan en personaje. Si falla, lo dice en personaje.
+
+## Nuevo en 1.5.1
+- **Fotos que sí llegan:** detección amplia en jerga MX (foto, fotito, fotitos, imagen, pic, selfie, retrato, con o sin acentos): "mándame/pásame/regálame/enséñame/me mandas una foto", "una foto tuya porfa", "quiero verte", "cómo te ves", "cómo estás vestida", "muéstrame cómo andas", "algo visual tuyo"… 2a capa: si el modelo contesta sin mandar foto, la app le pide la etiqueta oculta **[FOTO: escena en inglés]**; si él pidió ver algo y el modelo no la puso (o contestó "imagínate…" / se negó), la app igual genera la foto. La etiqueta nunca se ve en el chat. Si falla, reintenta una vez y luego lo dice en personaje.
+- **Motor de fotos** (solo versión completa) en Ajustes → 📸 Fotos por chat: **◉ Mi enlace / Pollinations** (de siempre) o **◉ Gemini (mi app)**. Con Gemini: Kira contesta ("sale, ahorita te la paso 😏"), el prompt (tu pedido + look fijo de Kira, adulta de 23) se copia y se abre la app oficial de Gemini (com.google.android.apps.bard) con el texto; si no está instalada, abre https://gemini.google.com/app en el navegador. Aviso: "Prompt copiado, pégalo si no aparece". Solo apps oficiales, sin API no oficial ni cookies.
+- **Kira recibe fotos compartidas:** en Gemini (o galería) → Compartir → **Kira AI**. La foto aparece en el chat como mensaje DE Kira con una frase corta ("mira nomás 📸"), se guarda en el historial; tócala para verla completa o guardarla. Acepta varias (SEND_MULTIPLE, máx 4).
+- Pollinations ahora a veces contesta 402 "Free limit reached" (1 imagen cada 45 s) o 503: la app no usa esas imágenes de aviso, reintenta.
 
 ## Fotos: tu propio enlace (opcional)
 Ajustes → 📸 Fotos por chat → **Enlace de imágenes** y **Clave del enlace** (oculta, cifrada). O de fábrica en `Cfg.IMG_URL` / `Cfg.IMG_TOKEN` (build.sh los toma de `~/.keystores/kira-img-url` y `kira-img-token`, fuera del repo).

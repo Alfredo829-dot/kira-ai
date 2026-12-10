@@ -78,6 +78,18 @@ public class SettingsActivity extends Screen {
         note("Pídele \"mándame una foto tuya\" o \"hazme una imagen de…\". Si pegas aquí tu enlace de imágenes, Kira lo usa primero; si está vacío o falla, usa Pollinations gratis.");
         imgUrl = field("Enlace de imágenes (https://…)"); imgUrl.setText(p.str("img_url", ""));
         keyFields.add(keyField("Clave del enlace", "img_token"));
+        if (!Cfg.DEMO) {
+            note("Motor de fotos:");
+            final Button bLink = Ui.button(this, "", 0xFF3A3340), bGem = Ui.button(this, "", 0xFF3A3340);
+            final Runnable paint = () -> { boolean gem = p.str("photo_engine", "link").equals("gemini");
+                bLink.setText((gem ? "○" : "◉") + "  Mi enlace / Pollinations"); bGem.setText((gem ? "◉" : "○") + "  Gemini (mi app)");
+                bLink.setBackground(Ui.round(gem ? 0xFF2A2530 : 0xFF6A2BB0, Ui.dp(this, 14))); bGem.setBackground(Ui.round(gem ? 0xFF6A2BB0 : 0xFF2A2530, Ui.dp(this, 14))); };
+            bLink.setOnClickListener(v -> { p.put("photo_engine", "link"); paint.run(); });
+            bGem.setOnClickListener(v -> { p.put("photo_engine", "gemini"); paint.run(); });
+            paint.run();
+            body.addView(bLink, Ui.lpm(this, -1, -2, 6)); body.addView(bGem, Ui.lpm(this, -1, -2, 6));
+            note("Con \"Gemini (mi app)\": le pides la foto a Kira en el chat, ella te contesta, el prompt se copia y se abre tu app de Gemini (con tu cuenta de Google). Ahí generas la foto y la compartes → \"Kira AI\". Kira la pone en el chat como si te la hubiera mandado ella.");
+        }
 
         saveBtn = Ui.button(this, "💾 Guardar", 0xFF8A2BE2); saveBtn.setTextSize(17);
         body.addView(saveBtn, Ui.lpm(this, -1, -2, 22));

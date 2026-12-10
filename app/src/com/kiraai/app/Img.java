@@ -1,6 +1,7 @@
 package com.kiraai.app;
 
 import android.content.Context;
+import android.net.Uri;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
@@ -26,13 +27,36 @@ final class Img {
     static final Pattern NUDE = Pattern.compile("\\b(desnud\\w*|encuerad\\w*|sin ropa|porno|nudes?|pack|xxx|tetas|chichis|nalgas|pez[oó]n\\w*|vagina|pene|sexo|cogiendo)\\b", CI);
 
     /** null si no pide foto; si sí, {prompt en inglés/español para el modelo, "ella"|"otra"}. */
+    static final String VERB = "(?:m[aá]nd[ae]\\w*|p[aá]s[ae]\\w*|reg[aá]l[ae]\\w*|ens[eé][ñn][ae]\\w*|env[ií][ae]\\w*|qui[eé]ro|quisiera|haz(?:me)?|h[aá]zmelo|hazmelo|t[oó]ma(?:te)?|s[aá]ca(?:te)?|gener[ae]\\w*|crea(?:me)?|dib[uú]j[ae]\\w*|mu[eé]stra(?:me)?|av[ií][ée]nta(?:me)?|d[eé]jame\\s+ver)";
+    static final String NOUN = "(?:fot(?:it)?[oa]\\w*|fotograf[ií]a\\w*|imagen(?:es)?|selfies?|pics?|dibujos?|retratos?)";
+    static final Pattern VERB_NOUN = Pattern.compile("\\b" + VERB + "\\s+(?:[a-záéíóúñ]+\\s+){0,3}?" + NOUN + "\\b(.*)$", CI);
+    static final Pattern NOUN_HER = Pattern.compile("\\b" + NOUN + "\\s+(?:tuya|tuyas|de\\s+ti|de\\s+tu\\s+\\w+|donde\\s+\\w+)\\b(.*)$", CI);
+    static final Pattern SEE_LOOSE = Pattern.compile("\\b(?:mu[eé]stra\\w*|ens[eé][ñn]a\\w*|deja\\w*\\s+ver|d[eé]jame\\s+ver|ver|verte|veo|veas|visual)\\b.{0,40}\\b(?:c[oó]mo\\s+(?:andas|est[aá]s|te\\s+ves|luces)|tu\\s+(?:cara|carita|outfit|look|cuerpo|ropa))\\b|\\b(?:mu[eé]stra\\w*|ens[eé][ñn]a\\w*)\\s+(?:a\\s+)?ti\\b|\\balgo\\s+visual\\b", CI);
+    static final Pattern SEE_HER = Pattern.compile("\\b(?:qui[eé]ro|quisiera|d[eé]jame|puedo|d[eé]jame)\\s+verte\\b(?!\\s+(?!porfa|ya|ahora|wey|hoy|por|en\\b)[a-záéíóúñ]+)|\\bc[oó]mo\\s+(?:te\\s+ves|est[aá]s\\s+vestida|andas\\s+vestida|te\\s+ves\\s+hoy)\\b|\\b(?:qui[eé]ro|d[eé]jame)\\s+ver\\s+(?:tu\\s+(?:cara|outfit|look|ropa)|c[oó]mo\\s+(?:te\\s+ves|est[aá]s\\s+vestida|andas))\\b|\\bens[eé][ñn][ae]\\w*\\s+(?:c[oó]mo\\s+te\\s+ves|tu\\s+(?:cara|outfit|look))\\b|\\bselfie\\b", CI);
+
+    /** null si no pide foto; si sí, {detalle de lo que pide (o ""), "ella"|"otra"}. Detección amplia en jerga MX, con o sin acentos. */
     static String[] request(String t) {
         if (t == null) return null;
-        Matcher m = ASK.matcher(t); String what;
-        if (m.find()) what = m.group(1); else { m = DRAW2.matcher(t); if (!m.find()) return null; what = m.group(1); }
-        what = what == null ? "" : what.replaceAll("[?!.¿¡]+$", "").trim();
-        boolean her = what.isEmpty() || HER.matcher(t).find();
+        t = t.trim();
+        Matcher m = VERB_NOUN.matcher(t); String what = null;
+        if (m.find()) what = m.group(1);
+        else if ((m = NOUN_HER.matcher(t)).find()) what = m.group(1);
+        else if (SEE_HER.matcher(t).find() || SEE_LOOSE.matcher(t).find()) what = "";
+        else if ((m = DRAW2.matcher(t)).find()) what = m.group(1);
+        if (what == null) return null;
+        what = what.replaceAll("^\\s*(?:de\\s+|del\\s+|con\\s+|en\\s+|donde\\s+)?", "").replaceAll("[?!.¿¡]+$", "").trim();
+        what = what.replaceAll("(?i)\\s*\\b(porfa|porfavor|por favor|plis|please|wey|güey|bb|amor)\\b\\s*$", "").trim();
+        boolean her = what.isEmpty() || HER.matcher(t).find() || SEE_HER.matcher(t).find();
+        what = what.replaceAll("(?i)^(?:tuya|tuyas|de ti|t[uú])\\b\\s*", "").trim();
+        if (her && what.toLowerCase().startsWith("como ")) what = "";
+        if (!her && what.isEmpty() && Pattern.compile("\\b(?:de\\s+)?(?:ti|kira)\\b", CI).matcher(t).find()) her = true;
         return new String[]{what, her ? "ella" : "otra"};
+    }
+    /** Versión floja para la 2a capa (cuando el modelo contesta "imagínate…"): ¿él quería VER algo? */
+    static boolean wantsSee(String t) {
+        if (t == null) return false;
+        if (request(t) != null) return true;
+        return SEE_LOOSE.matcher(t).find();
     }
     static boolean blocked(String t) { return NUDE.matcher(t).find() || Ai.SEXY.matcher(t).find() || Ai.minorSignal(t) || Ai.guard(t, false) != null; }
 
@@ -78,6 +102,25 @@ final class Img {
             return tmp.renameTo(out);
         } catch (Exception e) { return false; } finally { if (c != null) c.disconnect(); }
     }
+    /** Guarda una imagen compartida (Gemini, galería…) como jpg en filesDir/img. Devuelve la llave o null. */
+    static String importUri(Context c, Uri u) {
+        String key = "g" + System.currentTimeMillis() + (int) (Math.random() * 1000);
+        File out = file(c, key), tmp = new File(out.getPath() + ".tmp");
+        try (InputStream in = c.getContentResolver().openInputStream(u); FileOutputStream fo = new FileOutputStream(tmp)) {
+            if (in == null) return null; byte[] b = new byte[16384]; int n; long tot = 0;
+            while ((n = in.read(b)) > 0) { fo.write(b, 0, n); tot += n; if (tot > 40_000_000L) break; }
+        } catch (Exception e) { android.util.Log.w("KiraImg", "compartida: no se pudo leer " + e.getClass().getSimpleName()); tmp.delete(); return null; }
+        BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeFile(tmp.getPath(), o);
+        if (o.outWidth <= 0) { android.util.Log.w("KiraImg", "compartida: no es imagen (" + tmp.length() + " bytes)"); tmp.delete(); return null; }
+        String mime = o.outMimeType == null ? "" : o.outMimeType;
+        if (mime.equals("image/png") || mime.equals("image/webp")) {   // recomprimir a jpg (más ligero) y respetar tamaño
+            Bitmap bm = load(tmp, 1600);
+            try (FileOutputStream fo = new FileOutputStream(out)) { bm.compress(Bitmap.CompressFormat.JPEG, 92, fo); } catch (Exception e) { tmp.delete(); return null; }
+            tmp.delete();
+        } else if (!tmp.renameTo(out)) return null;
+        return key;
+    }
+
     static Bitmap load(File f, int maxSide) {
         BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeFile(f.getPath(), o);
         int s = 1; while (Math.max(o.outWidth, o.outHeight) / (s * 2) >= maxSide) s *= 2;
