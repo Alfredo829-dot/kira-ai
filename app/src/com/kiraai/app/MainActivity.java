@@ -759,6 +759,11 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             if (rq != null && !Img.blocked(lastUserText) && !Img.blocked(text)) { fotoTag = rq[0].isEmpty() ? "casual selfie looking at camera, playful smile" : rq[0]; if (rq[1].equals("otra")) fotoTag = "OBJ:" + fotoTag; }
         }
         if (fotoTag != null && (Img.blocked(fotoTag) || Img.blocked(lastUserText))) { fotoTag = null; if (text.isEmpty()) text = Humano.pick(PHOTO_NO); }
+        if (fotoTag != null && IMAGINE.matcher(text).find()) {   // quita "imagínate que estoy así…" si ya va la foto
+            StringBuilder kb = new StringBuilder();
+            for (String q : text.split("(?<=[.!?…])\\s*|\\n+")) if (!q.isEmpty() && !IMAGINE.matcher(q).find()) kb.append(q).append(' ');
+            text = kb.toString().trim();
+        }
         text = Humano.polish(text, mood, curKeepQ, curCapMul);
         if (reac == null && rnd.nextInt(9) == 0) reac = Humano.spec(mood).reac;
         if (text.isEmpty()) text = "jaja";
