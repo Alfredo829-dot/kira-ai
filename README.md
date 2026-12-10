@@ -1,20 +1,57 @@
 # Kira AI 😈💜
 
-App Android (APK) de chat con **Kira**, estilo WhatsApp oscuro. Funciona **sin servidor**: llama directo a **Groq** (primero, hasta 5 llaves rotando) y **Gemini** (respaldo) con tus llaves gratis, guardadas **cifradas solo en tu cel** (AES-GCM con clave del Android Keystore). Ninguna llave va en este repo ni en el APK.
+App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp oscuro. **Puro chat.** Sin servidor propio: llama directo a proveedores gratis con TUS llaves (cifradas solo en tu cel). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** ver [Releases](../../releases) → `KiraAI-1.4.0.apk` (las anteriores siguen ahí de respaldo)
+**Descarga:** [Releases](../../releases) → `KiraAI-1.5.0.apk` (completa) y `KiraAI-Demo-1.5.0.apk` (demo de 30 min). Las anteriores siguen ahí.
 
-## Qué trae
-- Chat estilo WhatsApp: Kira de fondo a pantalla completa, "en línea" / "escribiendo...", chip HOY, "••• Kira está escribiendo...", burbujas ~30% transparentes. La barra sube encima del teclado y el fondo NO se encoge.
-- Personalidad: Kira, adulta de 23 (siempre 21+), juguetona y medio dark, habla como persona real por WhatsApp en jerga mexicana, sin narrar acciones. Modo **+18** opcional (plática de texto entre adultos) con los mismos límites duros que Mi BFF AI: nada con menores ni juvenil, nada sin consentimiento, nada con personas reales.
-- Llaves: Groq x5 round-robin, 60 s de descanso por llave si da 429/401, luego Gemini, luego URL del servidor (opcional, backend Node original en `original/`).
-- Recuerdos locales: "Kira, recuerda: …" + pantalla para ver/borrar.
-- Modo multiagente opcional: Planificador → Especialista → Crítica (3 llamadas).
-- Visión: clip 📎 para mandar foto (Groq visión o Gemini multimodal).
-- 👁 **Ojos**: MediaProjection con el permiso oficial; solo captura cuando tú pides (cámara 📹 arriba, "Kira, mira mi pantalla" o la notificación "👁 Mirar").
-- ✋ **Manos**: Servicio de Accesibilidad que lee el texto de pantalla y toca / desliza / escribe / atrás / inicio / recientes / abre apps. **Cada acción pide "¿Permitir?"** (en el chat o en una tarjeta encima de la otra app). Pausa en 1 toque: chip en el chat, notificación fija o mosaico "Manos Kira".
-- Herramientas: dictado, voz (TTS), modo manos libres (📞), copiar/compartir, alarma, temporizador, calendario, ajustes.
+## Nuevo en 1.5 — puro chat
+**Se quitó** (pesaba, fallaba o pedía cosas de paga): voz (TTS, micrófono, zip de voz sherpa), visión / mandar fotos o archivos, Ojos (captura de pantalla), Manos (accesibilidad), llamadas, recordatorios/alarma, notas, dibujar con botón, stickers viejos, gestos 2D/3D, servidor y modo multiagente. Permisos: solo INTERNET, ACCESS_NETWORK_STATE y guardar en galería (Android ≤ 9). APK: 14 MB → 3.5 MB.
 
+**Se quedó:** chat, humores (cambian voz y brillo), filtro Humano (jerga MX, sin frases de bot, nada de inglés), recuerdos que aprende solos, cadena Groq → OpenRouter → Cohere → AIHubMix → Gemini → Pollinations (sin llave), Kira sin internet (llama.cpp), Ajustes mínimos.
+
+**Nuevo:**
+- Look realista: pelo largo morado/negro con fleco y coleta alta, ojos morados, sin máscara, choker, top tipo arnés, short negro con raya blanca, guantes sin dedos, tatuajes de dragón, fondo morado oscuro.
+- **Avatar en video** que se repite en loop (silenciado). Si el video falla, queda la foto fija. ⋮ → Color del chat → "Kira quieta" para ahorrar batería.
+- **Psicología de plática invisible** en el prompt (`Brain.PSICO`): espejo, ganchos de curiosidad, tira-y-afloja juguetón, validación profunda, complicidad. Nunca lo menciona.
+- **Fotos por chat**, sin botones: "mándame foto de…", "hazme una imagen de…", "mándame una foto tuya". Sale burbuja "Kira está tomando la foto…" y luego la imagen. Tócala = pantalla completa + 💾 Guardar en galería (Pictures/Kira). Fotos de ella = su look, siempre adulta y vestida; packs/desnudos se rechazan en personaje. Si falla, lo dice en personaje.
+
+## Fotos: tu propio enlace (opcional)
+Ajustes → 📸 Fotos por chat → **Enlace de imágenes** y **Clave del enlace** (oculta, cifrada). O de fábrica en `Cfg.IMG_URL` / `Cfg.IMG_TOKEN` (build.sh los toma de `~/.keystores/kira-img-url` y `kira-img-token`, fuera del repo).
+Contrato que tu sitio debe cumplir:
+```
+GET {IMG_URL}?prompt=<urlencoded>&w=768&h=1152&seed=<int>
+Header: X-App-Token: {IMG_TOKEN}
+OK = HTTP 200 con cuerpo image/*   (cualquier otra cosa = falla)
+```
+Vacío o falla → directo a `https://image.pollinations.ai/prompt/<prompt>?width=768&height=1152&nologo=true&seed=…` (3 intentos, ~60 s máx). Pollinations a ratos da 503 "at its limit"; por eso reintenta cada 11 s.
+
+## Cambiar el video de Kira (1 paso)
+Con tus 4 clips:
+```
+cd /workspace/kira-assets && APP=/workspace/kira-ai/app ./stitch.sh clip1.mp4 clip2.mp4 clip3.mp4 clip4.mp4
+cd /workspace/kira-ai/app && ./build.sh && DEMO=1 ./build.sh
+```
+`stitch.sh` une con fundidos, cierra el loop sin salto, saca 540x960 H.264 24 fps, foto fija, avatar y `out/preview.mp4`, y los copia a `app/assets/kira/idle.mp4`, `still.jpg` y `res/drawable-nodpi/kira_avatar.png`. Opciones: `XF=0.6` (fundido), `SLOW=1.25` (frena el final de cada clip), `CRF=27`.
+
+## Versión DEMO (`com.kiraai.demo`, "Kira AI Demo")
+Igual que la completa, pero se apaga sola tras **30 min de uso real** (solo cuenta con el chat en pantalla, sumando sesiones). Se instala junto a la completa.
+- Id anónimo = SHA-256(ANDROID_ID + sal secreta). Sin email. ANDROID_ID no cambia al desinstalar ni al borrar datos (solo con reset de fábrica).
+- Contador en el cel **y** en la nube gratis `textdb.dev` (sin cuenta); siempre gana el mayor. Reinstalar o borrar datos → sigue bloqueada (probado en emulador).
+- Reloj: `SystemClock.elapsedRealtime` → cambiar la hora del cel no sirve. Máx 30 s por tick.
+- Primera vez sin internet → no arranca ("Conéctate a internet"). Después cuenta offline y sube al volver.
+- En la demo solo se ofrece el modelo local 1.5B (Apache-2.0); la 3B tiene licencia NO comercial.
+- **Cambiar el límite:** `DEMO=1 DEMO_MIN=45 ./build.sh`. Cambiar el servidor: `Cfg.DEMO_DB`. La sal está en `~/.keystores/kira-demo-salt` (si la cambias, todos los contadores empiezan de cero).
+- Riesgo: textdb.dev es público; alguien que descompile el APK podría resetear SU contador. Para algo más duro, mover a un Worker propio con firma.
+
+## Riesgos al vender
+- Cualquier llave que metas DENTRO de un APK se puede sacar descompilándolo. Por eso las llaves las pone cada usuario en Ajustes. Lo mismo con `IMG_TOKEN` de fábrica: ponlo solo si tu sitio aguanta abuso (límite por IP).
+- Google Play prohíbe apps con contenido sexual explícito; distribuir por APK directo o tiendas alternativas.
+
+## Compilar
+`app/build.sh` (sin Gradle; aapt2 + javac + d8 + apksigner, firma alfredo-release):
+`./build.sh` → `KiraAI-1.5.0.apk` · `DEMO=1 ./build.sh` → `KiraAI-Demo-1.5.0.apk` · `TEST=1 ABIS=x86_64 ./build.sh` → solo emulador (ganchos adb, no subir).
+
+# Historial
 ## Nuevo en 1.4 — más humana + funciona sin internet
 - Kira habla como persona real (morra de 23, jerga MX, de tú a tú): ya no cierra cada mensaje con pregunta (máx ~1 de cada 5), no dice que es IA/bot/asistente, nunca dice "no tengo cuerpo" y habla de su cuerpo y su ropa tal como su imagen. Filtro (`Humano.java`) que quita preguntas de asistente, markdown, frases de bot o de superioridad; si una respuesta sale así se pide otra al siguiente modelo.
 - Los humores ahora mandan de verdad: cada uno tiene su voz, largo, emojis, tono +18, mensajes solos, gestos, stickers, y cambian cómo juega, sorprende, dibuja, investiga y te confirma los recordatorios (y el texto de la notificación). "Auto" elige humor según la plática y se queda un rato.
