@@ -24,13 +24,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SettingsActivity extends Screen {
-    private Prefs p; private final List<EditText> keyFields = new ArrayList<>(); private EditText server, persona;
+    private Prefs p; private final List<EditText> keyFields = new ArrayList<>(); private EditText persona;
     private Button saveBtn; private final Handler h = new Handler();
-    private Voice voice; private TextView voiceState; private Button dlBtn; private ProgressBar dlBar;
+    private EditText imgUrl;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); p = new Prefs(this); setup("Ajustes");
-        voice = new Voice(this);
 
         // ---------- llaves ----------
         for (String[] pv : Ai.OPENAI_PROVS) {
@@ -42,7 +41,7 @@ public class SettingsActivity extends Screen {
         header("🔑 Gemini (respaldo, hasta 4)", "https://aistudio.google.com/app/apikey");
         for (int i = 0; i < 4; i++) keyFields.add(keyField("Llave Gemini " + (i + 1) + "  (AIza…)", Prefs.keyName("gemini", i)));
         sw("🆓 Si no hay llaves o todas fallan: Pollinations gratis sin llave", "polli", true, false);
-        note("Orden: Groq → OpenRouter → Cohere → AIHubMix → Gemini → servidor → Pollinations. Pollinations es más lento y básico, pero no pide llave.");
+        note("Orden: Groq → OpenRouter → Cohere → AIHubMix → Gemini → Pollinations. Pollinations es más lento y básico, pero no pide llave.");
 
         // ---------- Kira ----------
         body.addView(Ui.title(this, "😈 Personalidad"));
@@ -71,48 +70,14 @@ public class SettingsActivity extends Screen {
         persona.setBackground(Ui.round(0xFF221D29, Ui.dp(this, 10), Ui.dp(this, 1), 0xFF3A3145)); int q = Ui.dp(this, 12); persona.setPadding(q, q, q, q); persona.setMinLines(2);
         persona.setText(p.str("persona_extra", "")); body.addView(persona, Ui.lpm(this, -1, -2, 6));
         sw("💬 Kira te escribe sola (saludo al regresar y si te quedas callado 4 min)", "kira_first", true, false);
-        sw("🧠 Modo multiagente (planea → responde → revisa)", "multi", false, false);
-
-        // ---------- movimiento ----------
-        body.addView(Ui.title(this, "💃 Movimiento de Kira"));
-        sw("✨ Kira viva (se mueve, parpadea, reacciona)", "anim", true, false);
-        final String[] lv = {"suave", "normal", "vivo"};
-        TextView ml = Ui.text(this, "", 14, Color.WHITE); body.addView(ml, Ui.lpm(this, -1, -2, 8));
-        SeekBar mv = new SeekBar(this); mv.setMax(2); mv.setProgress(Math.max(0, Math.min(2, p.num("motion", 1))));
-        ml.setText("Movimiento: " + lv[mv.getProgress()]);
-        mv.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar sb, int v, boolean u) { ml.setText("Movimiento: " + lv[v]); }
-            @Override public void onStartTrackingTouch(SeekBar sb) { }
-            @Override public void onStopTrackingTouch(SeekBar sb) { p.put("motion", sb.getProgress()); }
-        });
-        body.addView(mv, Ui.lp(-1, -2));
-        note("Tócala en el chat (donde no hay mensajes) o en ⋮ → 👀 Ver a Kira: reacciona distinto si le tocas la cabeza, el pelo o el cuerpo.");
 
         localSection();
 
-        // ---------- voz ----------
-        body.addView(Ui.title(this, "🔊 Voz"));
-        sw("🔊 Leer todas sus respuestas en voz alta", "voice", false, false);
-        voiceState = Ui.text(this, "", 14, Ui.LILAC); body.addView(voiceState);
-        dlBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); dlBar.setMax(100); dlBar.setVisibility(android.view.View.GONE);
-        body.addView(dlBar, Ui.lp(-1, -2));
-        dlBtn = Ui.button(this, "", 0xFF6A1FA8); body.addView(dlBtn, Ui.lpm(this, -1, -2, 6));
-        dlBtn.setOnClickListener(v -> neuralButton());
-        Button sysB = Ui.button(this, "🗣 Escoger voz del sistema (respaldo)", 0xFF2E2440); body.addView(sysB, Ui.lpm(this, -1, -2, 8));
-        sysB.setOnClickListener(v -> pickSystemVoice());
-        slider("Velocidad", "voice_rate", 60, 160);
-        slider("Tono (solo voz del sistema)", "voice_pitch", 60, 160);
-        Button test = Ui.button(this, "▶ Probar voz", 0xFF3A3340); body.addView(test, Ui.lpm(this, -1, -2, 8));
-        test.setOnClickListener(v -> voice.speak("qué onda güey, soy Kira. ¿así me escuchas chido o le cambio?", null));
-        sw("🎙 Micrófono sin pitido (dentro de la app)", "mic_inapp", true, false);
-        sw("🔇 Silenciar el pitido del micrófono", "no_beep", true, false);
-        note("El micrófono sin pitido silencia un instante los sonidos del cel mientras te escucha. Usa el reconocimiento de voz de Google de tu cel (necesita internet).");
-        refreshVoice();
-
-        // ---------- servidor ----------
-        body.addView(Ui.title(this, "🌐 URL del servidor (opcional)"));
-        note("Solo si tienes el backend Node de Kira en internet (https://…). Si no sabes qué es, déjalo vacío.");
-        server = field("https://tu-servidor.com"); server.setText(p.server());
+        // ---------- fotos ----------
+        body.addView(Ui.title(this, "📸 Fotos por chat"));
+        note("Pídele \"mándame una foto tuya\" o \"hazme una imagen de…\". Si pegas aquí tu enlace de imágenes, Kira lo usa primero; si está vacío o falla, usa Pollinations gratis.");
+        imgUrl = field("Enlace de imágenes (https://…)"); imgUrl.setText(p.str("img_url", ""));
+        keyFields.add(keyField("Clave del enlace", "img_token"));
 
         saveBtn = Ui.button(this, "💾 Guardar", 0xFF8A2BE2); saveBtn.setTextSize(17);
         body.addView(saveBtn, Ui.lpm(this, -1, -2, 22));
@@ -124,8 +89,10 @@ public class SettingsActivity extends Screen {
                 .setPositiveButton("Borrar", (d, w) -> { MainActivity.resetChat(this); Toast.makeText(this, "Conversación reiniciada", Toast.LENGTH_SHORT).show(); }).setNegativeButton("No", null).show());
         refreshHints();
     }
-    @Override protected void onPause() { super.onPause(); h.removeCallbacks(localTick); p.put("persona_extra", persona.getText().toString().trim()); }
-    @Override protected void onDestroy() { voice.shutdown(); h.removeCallbacks(localTick); super.onDestroy(); }
+    // Si sale con ← o atrás sin picar Guardar, igual se guarda (como WhatsApp).
+    @Override protected void onPause() { super.onPause(); h.removeCallbacks(localTick); p.put("persona_extra", persona.getText().toString().trim());
+        if (imgUrl != null) { p.put("img_url", imgUrl.getText().toString().trim()); for (EditText e : keyFields) { String v = Prefs.cleanKey(e.getText().toString()); if (!v.isEmpty()) p.setSecret((String) e.getTag(), v); } } }
+    @Override protected void onDestroy() { h.removeCallbacks(localTick); super.onDestroy(); }
     @Override protected void onResume() { super.onResume(); h.removeCallbacks(localTick); if (localState != null) h.post(localTick); }
 
     // ---------- Kira sin internet (modelo en el cel) ----------
@@ -137,6 +104,7 @@ public class SettingsActivity extends Screen {
         localState = Ui.text(this, "", 14, Ui.LILAC); body.addView(localState);
         localBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); localBar.setMax(1000); localBar.setVisibility(android.view.View.GONE); body.addView(localBar, Ui.lp(-1, -2));
         for (final String[] m : Llm.MODELS) {
+            if (Cfg.DEMO && !m[0].equals("q15")) continue;
             TextView d = Ui.text(this, m[1] + "\n" + m[5] + (m[0].equals(Llm.defaultModel(this)) ? "\n⭐ Recomendada para tu cel (según tu RAM)" : ""), 13, 0xFFBFAFD0); body.addView(d, Ui.lpm(this, -1, -2, 10));
             LinearLayout r = Ui.row(this);
             Button b = Ui.button(this, "", 0xFF6A1FA8); b.setTag(m[0]); localBtns.add(b); r.addView(b, new LinearLayout.LayoutParams(0, -2, 1));
@@ -190,39 +158,6 @@ public class SettingsActivity extends Screen {
         }).start();
     }
 
-    private void refreshVoice() {
-        boolean inst = Voice.installed(this), neural = p.str("voice_engine", "neural").equals("neural");
-        voiceState.setText(inst ? (neural ? "✅ Voz neural mexicana activa (sin internet, natural)" : "Voz neural instalada pero apagada (usando la del sistema)")
-                : "Voz neural mexicana: no instalada (≈23 MB, una sola vez). Mientras, usa la voz del sistema.");
-        dlBtn.setText(inst ? (neural ? "Usar la voz del sistema en su lugar" : "✅ Usar la voz neural") : "⬇ Bajar voz neural (≈23 MB)");
-    }
-    private void neuralButton() {
-        if (Voice.installed(this)) { p.put("voice_engine", p.str("voice_engine", "neural").equals("neural") ? "system" : "neural"); refreshVoice(); return; }
-        dlBtn.setEnabled(false); dlBar.setVisibility(android.view.View.VISIBLE); dlBar.setProgress(0);
-        new Thread(() -> Voice.download(this, (pct, msg) -> runOnUiThread(() -> {
-            voiceState.setText(msg); if (pct >= 0) dlBar.setProgress(pct);
-            if (pct < 0 || pct == 100) { dlBtn.setEnabled(true); dlBar.setVisibility(android.view.View.GONE); if (pct == 100) { p.put("voice_engine", "neural"); refreshVoice(); voice.speak("listo, ya tengo mi voz nueva. ¿qué tal?", null); } else dlBtn.setText("Reintentar descarga"); }
-        }))).start();
-    }
-    private void pickSystemVoice() {
-        List<String[]> vs = voice.systemVoices();
-        if (vs.isEmpty()) { Toast.makeText(this, "No encontré voces en español. Instala 'Speech Services by Google' o 'Samsung TTS'.", Toast.LENGTH_LONG).show(); return; }
-        String[] l = new String[vs.size()]; for (int i = 0; i < l.length; i++) l[i] = vs.get(i)[0];
-        new AlertDialog.Builder(this).setTitle("Voces en español (★ = mejor calidad)").setItems(l, (d, w) -> {
-            voice.setSystemVoice(vs.get(w)[1]); p.put("voice_engine", "system"); refreshVoice(); voice.speak("así sueno con esta voz, güey", null);
-        }).show();
-    }
-    private void slider(String label, String key, int min, int max) {
-        TextView t = Ui.text(this, "", 14, Color.WHITE); body.addView(t, Ui.lpm(this, -1, -2, 8));
-        SeekBar s = new SeekBar(this); s.setMax(max - min); s.setProgress(p.num(key, 100) - min);
-        t.setText(label + ": " + p.num(key, 100) + "%");
-        s.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar sb, int v, boolean u) { t.setText(label + ": " + (v + min) + "%"); }
-            @Override public void onStartTrackingTouch(SeekBar sb) { }
-            @Override public void onStopTrackingTouch(SeekBar sb) { p.put(key, sb.getProgress() + min); }
-        });
-        body.addView(s, Ui.lp(-1, -2));
-    }
     private void editLimits() {
         JSONObject l = Brain.limits(this);
         LinearLayout c = Ui.col(this); int q = Ui.dp(this, 16); c.setPadding(q, q, q, 0);
@@ -281,7 +216,7 @@ public class SettingsActivity extends Screen {
     private void save() {
         boolean ok = true;
         for (EditText e : keyFields) { String v = Prefs.cleanKey(e.getText().toString()); if (!v.isEmpty()) ok &= p.setSecret((String) e.getTag(), v); e.setText(""); }
-        p.put("server", server.getText().toString().trim());
+        p.put("img_url", imgUrl.getText().toString().trim());
         p.put("persona_extra", persona.getText().toString().trim());
         refreshHints();
         if (ok) { saveBtn.setText("Guardado ✓"); Toast.makeText(this, "Guardado ✓", Toast.LENGTH_SHORT).show(); h.postDelayed(() -> saveBtn.setText("💾 Guardar"), 2200); }

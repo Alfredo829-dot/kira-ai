@@ -47,6 +47,7 @@ public final class Llm {
     }
     /** Por defecto: la 3B si el cel tiene 6 GB de RAM o más (habla mucho mejor); si no, la 1.5B. */
     public static String defaultModel(Context c) {
+        if (Cfg.DEMO) return "q15";   // la 3B es de licencia NO comercial: fuera de la demo que se vende
         try { android.app.ActivityManager am = (android.app.ActivityManager) c.getSystemService(Context.ACTIVITY_SERVICE);
             android.app.ActivityManager.MemoryInfo mi = new android.app.ActivityManager.MemoryInfo(); am.getMemoryInfo(mi);
             return mi.totalMem >= 5_200_000_000L ? "q3" : "q15"; } catch (Exception e) { return "q15"; }
@@ -130,7 +131,7 @@ public final class Llm {
             res = res.replaceAll("[\\u0400-\\u04FF\\u0600-\\u06FF\\u0E00-\\u0E7F\\u3040-\\u30FF\\u4E00-\\u9FFF\\uAC00-\\uD7AF]+", ""); // basura de tokens que se le escapan al modelo chico
             { String tt = res.trim(); int nl = tt.indexOf('\n'); if (nl > 0) res = tt.substring(0, nl); }
             res = Humano.unloop(res);
-            if (Stage.DEMO) { android.util.Log.i("KiraLlm", "PROMPT>>" + prompt.replace("\n", "⏎") + "\nOUT>>" + res.replace("\n", "⏎") + "\n" + nStats()); }
+            if (Cfg.TEST) { android.util.Log.i("KiraLlm", "PROMPT>>" + prompt.replace("\n", "⏎") + "\nOUT>>" + res.replace("\n", "⏎") + "\n" + nStats()); }
             return res;
         }
     }
