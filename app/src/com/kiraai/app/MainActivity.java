@@ -767,7 +767,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         }
         text = Humano.polish(text, mood, curKeepQ, curCapMul);
         if (reac == null && rnd.nextInt(9) == 0) reac = Humano.spec(mood).reac;
-        if (text.isEmpty()) text = "jaja";
+        if (text.isEmpty() && fotoTag == null) text = "jaja";
         if (lastUser != null && reac == null && !tone.equals("neutral") && rnd.nextInt(4) == 0) reac = tone.equals("caliente") ? "🔥" : tone.equals("tierno") ? "❤️" : tone.equals("jugueton") ? "😂" : null;
         if (lastUser != null && reac != null && lastUser.reac == null) { final String fr2 = reac; final Item lu = lastUser; h.postDelayed(() -> setReaction(lu, fr2), 250); }
         final List<String> parts = split(text);
@@ -775,6 +775,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         final boolean wasLive = fr.local; final String ft = fotoTag;
         step[0] = () -> {
             if (locked()) { setBusy(false); return; }
+            if (idx[0] < parts.size() && parts.get(idx[0]).trim().isEmpty()) idx[0]++;   // sin texto: solo va la foto
             if (idx[0] < parts.size()) {
                 setBusy(false);
                 addItem("assistant", parts.get(idx[0]), fr.via, null, idx[0] == parts.size() - 1 ? src : null);
