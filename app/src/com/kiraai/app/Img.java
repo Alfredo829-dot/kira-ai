@@ -26,12 +26,27 @@ final class Img {
     static final Pattern NUDE = Pattern.compile("\\b(desnud\\w*|encuerad\\w*|sin ropa|porno|nudes?|pack|xxx|tetas|chichis|nalgas|pez[oó]n\\w*|vagina|pene|sexo|cogiendo)\\b", CI);
 
     /** null si no pide foto; si sí, {prompt en inglés/español para el modelo, "ella"|"otra"}. */
+    static final String VERB = "(?:m[aá]nd[ae]\\w*|p[aá]s[ae]\\w*|reg[aá]l[ae]\\w*|ens[eé][ñn][ae]\\w*|env[ií][ae]\\w*|qui[eé]ro|quisiera|haz(?:me)?|h[aá]zmelo|hazmelo|t[oó]ma(?:te)?|s[aá]ca(?:te)?|gener[ae]\\w*|crea(?:me)?|dib[uú]j[ae]\\w*|mu[eé]stra(?:me)?|av[ií][ée]nta(?:me)?|d[eé]jame\\s+ver)";
+    static final String NOUN = "(?:fot(?:it)?[oa]\\w*|fotograf[ií]a\\w*|imagen(?:es)?|selfies?|pics?|dibujos?)";
+    static final Pattern VERB_NOUN = Pattern.compile("\\b" + VERB + "\\s+(?:[a-záéíóúñ]+\\s+){0,3}?" + NOUN + "\\b(.*)$", CI);
+    static final Pattern NOUN_HER = Pattern.compile("\\b" + NOUN + "\\s+(?:tuya|tuyas|de\\s+ti|de\\s+tu\\s+\\w+|donde\\s+\\w+)\\b(.*)$", CI);
+    static final Pattern SEE_HER = Pattern.compile("\\b(?:qui[eé]ro|quisiera|d[eé]jame|puedo|d[eé]jame)\\s+verte\\b(?!\\s+(?!porfa|ya|ahora|wey|hoy|por|en\\b)[a-záéíóúñ]+)|\\bc[oó]mo\\s+(?:te\\s+ves|est[aá]s\\s+vestida|andas\\s+vestida|te\\s+ves\\s+hoy)\\b|\\b(?:qui[eé]ro|d[eé]jame)\\s+ver\\s+(?:tu\\s+(?:cara|outfit|look|ropa)|c[oó]mo\\s+(?:te\\s+ves|est[aá]s\\s+vestida|andas))\\b|\\bens[eé][ñn][ae]\\w*\\s+(?:c[oó]mo\\s+te\\s+ves|tu\\s+(?:cara|outfit|look))\\b|\\bselfie\\b", CI);
+
+    /** null si no pide foto; si sí, {detalle de lo que pide (o ""), "ella"|"otra"}. Detección amplia en jerga MX, con o sin acentos. */
     static String[] request(String t) {
         if (t == null) return null;
-        Matcher m = ASK.matcher(t); String what;
-        if (m.find()) what = m.group(1); else { m = DRAW2.matcher(t); if (!m.find()) return null; what = m.group(1); }
-        what = what == null ? "" : what.replaceAll("[?!.¿¡]+$", "").trim();
-        boolean her = what.isEmpty() || HER.matcher(t).find();
+        t = t.trim();
+        Matcher m = VERB_NOUN.matcher(t); String what = null;
+        if (m.find()) what = m.group(1);
+        else if ((m = NOUN_HER.matcher(t)).find()) what = m.group(1);
+        else if (SEE_HER.matcher(t).find()) what = "";
+        else if ((m = DRAW2.matcher(t)).find()) what = m.group(1);
+        if (what == null) return null;
+        what = what.replaceAll("^\\s*(?:de\\s+|del\\s+|con\\s+|en\\s+|donde\\s+)?", "").replaceAll("[?!.¿¡]+$", "").trim();
+        what = what.replaceAll("(?i)\\s*\\b(porfa|porfavor|por favor|plis|please|wey|güey|bb|amor)\\b\\s*$", "").trim();
+        boolean her = what.isEmpty() || HER.matcher(t).find() || SEE_HER.matcher(t).find();
+        what = what.replaceAll("(?i)^(?:tuya|tuyas|de ti|t[uú])\\b\\s*", "").trim();
+        if (her && what.toLowerCase().startsWith("como ")) what = "";
         return new String[]{what, her ? "ella" : "otra"};
     }
     static boolean blocked(String t) { return NUDE.matcher(t).find() || Ai.SEXY.matcher(t).find() || Ai.minorSignal(t) || Ai.guard(t, false) != null; }
