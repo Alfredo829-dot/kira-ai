@@ -81,16 +81,11 @@ public final class Prefs {
     public String geminiKey() { return secret("gemini"); }
     public boolean anyKey() {
         for (String[] p : Ai.OPENAI_PROVS) if (!keys(p[0]).isEmpty()) return true;
-        return !geminiKeys().isEmpty() || !server().isEmpty();
+        return !geminiKeys().isEmpty();
     }
 
     // ---------- ajustes normales ----------
     public boolean adult() { return sp.getBoolean("adult", false); }
-    public boolean voice() { return sp.getBoolean("voice", false); }
-    public boolean multi() { return sp.getBoolean("multi", false); }
-    public boolean handsPaused() { return sp.getBoolean("hands_paused", false); }
-    public void setHandsPaused(boolean p) { sp.edit().putBoolean("hands_paused", p).commit(); }
-    public String server() { return sp.getString("server", "").trim(); }
     public void put(String k, boolean v) { sp.edit().putBoolean(k, v).commit(); }
     public void put(String k, String v) { sp.edit().putString(k, v).commit(); }
     public void put(String k, int v) { sp.edit().putInt(k, v).commit(); }

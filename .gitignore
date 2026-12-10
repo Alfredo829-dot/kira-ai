@@ -36,3 +36,6 @@ native/*.out
 test/models/
 test/range.log
 screens/v14/tmp*.png
+app/apk-out-demo/
+app/apk-out-demo-test/
+screens/v15/tmp*.png

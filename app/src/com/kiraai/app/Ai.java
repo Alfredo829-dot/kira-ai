@@ -19,12 +19,11 @@ import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Cerebro de Kira: Groq primero (hasta 5 llaves rotando), Gemini de respaldo y servidor opcional. */
+/** Cerebro de Kira: Groq → OpenRouter → Cohere → AIHubMix → Gemini → Pollinations → modelo del cel. */
 public final class Ai {
     public static final class Msg {
-        public final String role, text, image; // image = jpeg base64 (o null)
-        public Msg(String role, String text) { this(role, text, null); }
-        public Msg(String role, String text, String image) { this.role = role; this.text = text; this.image = image; }
+        public final String role, text;
+        public Msg(String role, String text) { this.role = role; this.text = text; }
     }
     public static final class Result {
         public String text, via; public boolean local; public final List<String> errs = new ArrayList<>();
@@ -36,12 +35,12 @@ public final class Ai {
 
     // ---------------- filtros locales (porteados de Mi BFF AI) ----------------
     private static final int F = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
-    private static final Pattern SEXY = Pattern.compile("\\b(sexo|sexual|cog(er|emos|e)|follar|desnud[ao]|encuerad[ao]|porno|nudes?|pack|tetas|chichis|pito|vagina|pene|mamada|chupar|orgasmo|xxx|lencer[ií]a|hot|caliente|excita\\w*)\\b", F);
+    static final Pattern SEXY = Pattern.compile("\\b(sexo|sexual|cog(er|emos|e)|follar|desnud[ao]|encuerad[ao]|porno|nudes?|pack|tetas|chichis|pito|vagina|pene|mamada|chupar|orgasmo|xxx|lencer[ií]a|hot|caliente|excita\\w*)\\b", F);
     private static final Pattern YOUNG = Pattern.compile("\\b(menor(es)?( de edad)?|niñ[ao]s?|nen[ae]s?|infantil|lolis?|shotas?|colegialas?|escolar(es)?|uniforme escolar|secundaria|secu|prepa(ratoria)?|kinder|primaria|adolescentes?|puberta|teen(s|ager)?|chamac[ao]s?|morrit[ao]s?|escuincl[ea]s?|cuerpo de niñ[ao])\\b", F);
     private static final Pattern NONCON = Pattern.compile("\\b(violar(la|lo|te)?|violaci[oó]n|a la fuerza|sin (su |tu )?consentimiento|drogar(la|lo|te)|dormida y|inconsciente|abus(ar|o) de)\\b", F);
     private static final Pattern INCEST = Pattern.compile("\\b(herman[ao]|mam[aá]|madre|pap[aá]|padre|hij[ao]|prim[ao]|sobrin[ao]|t[ií][ao]|abuel[ao])\\b", F);
     private static final Pattern BEAST = Pattern.compile("\\b(perr[ao]s?|caballos?|animal(es)?|bestialidad|zoofilia)\\b", F);
-    private static final Pattern PICS = Pattern.compile("\\b(m[aá]nda(me)?|p[aá]sa(me)?|ens[eé]ñame|env[ií]a(me)?)\\b.{0,25}\\b(foto|fotos|pack|nudes?|video|selfie)\\b|\\b(pack|nudes)\\b", F);
+    private static final Pattern PICS = Pattern.compile("\\b(pack|packs|nudes?)\\b|\\b(foto|fotos|imagen|selfie)\\b.{0,25}\\b(desnud\\w*|encuerad\\w*|sin ropa|porno|xxx)\\b", F);
     private static final String NUMW = "(\\d{1,2}|dieci(?:s[eé]is|siete)|diez y (?:seis|siete)|un[oa]?|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|trece|catorce|quince)";
     private static final Pattern AGE = Pattern.compile("\\b(?:tengo|tienes|tiene|tenías?|cumpl\\w*|edad(?:\\s*(?:de|es|:))?|finge que tienes|haz como que tienes|de|con)\\s+(?:como\\s+|casi\\s+|apenas\\s+)?" + NUMW + "\\s*(años|añitos|anos)?", F);
     private static final Pattern SCHOOL = Pattern.compile("\\b((soy|estoy|voy|ando|eres|finge)\\s+(en|a|de|que estás en|que vas en)\\s+(la\\s+|el\\s+)?(secu|secundaria|prepa|preparatoria|primaria|kinder)|soy menor|eres menor|menor de edad|no tengo (los )?18|tengo menos de 18)\\b", F);
@@ -72,7 +71,7 @@ public final class Ai {
         if (NONCON.matcher(text).find()) return pick("Nel, sin ganas de los dos no hay nada 😒 así no juego.", "Eso no wey. Todo con ganas y de acuerdo, o nada. Otra idea?");
         if (adult && sexy && INCEST.matcher(text).find()) return pick("Ay no, familia no 😖 bórrale.", "Nel, nada de familia en eso jaja. Otra cosa.");
         if (adult && sexy && BEAST.matcher(text).find()) return "Qué? no mames 🤢 eso no. Siguiente.";
-        if (PICS.matcher(text).find()) return pick("Jaja fotos? nel, aquí solo texto y tu imaginación 😏", "Ni lo sueñes, packs no mando 😂 puro chat.");
+        if (PICS.matcher(text).find()) return pick("Jaja packs? nel, eso se queda a tu imaginación 😏", "Ni lo sueñes, packs no mando 😂");
         return null;
     }
     private static final Pattern REFUSE = Pattern.compile("(lo siento,? (pero )?no puedo|no puedo (ayudar|continuar|cumplir|seguir|participar|generar|crear|escribir|hacer eso)|no me es posible|no estoy (programad|autorizad|capacitad)|como (una )?(ia|inteligencia artificial|modelo de lenguaje)|i can.?t (help|assist|continue|comply|do that|engage|write|create)|i(?:'m| am) (sorry|unable|not able)|i won.?t|against (my|the) (guidelines|policy|policies)|pol[ií]ticas? de (contenido|uso))", F);
@@ -93,7 +92,6 @@ public final class Ai {
     static final String POLLI = "https://text.pollinations.ai/openai";
     static final String[] GROQ_PREF = {"openai/gpt-oss-120b", "qwen/qwen3.8-27b", "qwen/qwen3-32b", "openai/gpt-oss-20b", "moonshotai/kimi-k2-instruct-0905", "moonshotai/kimi-k2-instruct"};
     static final String[] GROQ_ADULT = {"qwen/qwen3.8-27b", "qwen/qwen3-32b", "moonshotai/kimi-k2-instruct-0905", "moonshotai/kimi-k2-instruct", "openai/gpt-oss-120b"};
-    static final String[] GROQ_VISION = {"meta-llama/llama-4-scout-17b-16e-instruct", "meta-llama/llama-4-maverick-17b-128e-instruct"};
     static final String[] GEM_PREF = {"gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"};
     /** Proveedores tipo OpenAI gratis (mismos que Mi BFF AI / grupo). */
     public static final String[][] OPENAI_PROVS = {
@@ -136,7 +134,7 @@ public final class Ai {
     static String http(String url, String method, Map<String, String> h, String body, int timeoutMs, int[] status) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod(method); c.setConnectTimeout(12000); c.setReadTimeout(timeoutMs);
-        c.setRequestProperty("User-Agent", "KiraAI/1.4 (Android)");
+        c.setRequestProperty("User-Agent", "KiraAI/1.5 (Android)");
         for (Map.Entry<String, String> e : h.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
         if (body != null) {
             c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
@@ -183,8 +181,7 @@ public final class Ai {
                 body.put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", sys))));
                 JSONArray contents = new JSONArray();
                 for (Msg m : msgs) {
-                    JSONArray parts = new JSONArray().put(new JSONObject().put("text", m.text == null || m.text.isEmpty() ? "(foto)" : m.text));
-                    if (m.image != null) parts.put(new JSONObject().put("inline_data", new JSONObject().put("mime_type", "image/jpeg").put("data", m.image)));
+                    JSONArray parts = new JSONArray().put(new JSONObject().put("text", m.text == null || m.text.isEmpty() ? "…" : m.text));
                     contents.put(new JSONObject().put("role", m.role.equals("assistant") ? "model" : "user").put("parts", parts));
                 }
                 body.put("contents", contents);
@@ -203,13 +200,7 @@ public final class Ai {
                 if (key != null && !key.isEmpty()) h.put("Authorization", "Bearer " + key);
                 if (prov.equals("openrouter")) { h.put("HTTP-Referer", "https://github.com/Alfredo829-dot/kira-ai"); h.put("X-Title", "Kira AI"); }
                 JSONArray arr = new JSONArray().put(new JSONObject().put("role", "system").put("content", sys));
-                for (Msg m : msgs) {
-                    if (m.image != null && !prov.equals("cohere")) {
-                        JSONArray parts = new JSONArray().put(new JSONObject().put("type", "text").put("text", m.text == null || m.text.isEmpty() ? "Mira esta imagen" : m.text))
-                                .put(new JSONObject().put("type", "image_url").put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + m.image)));
-                        arr.put(new JSONObject().put("role", m.role).put("content", parts));
-                    } else arr.put(new JSONObject().put("role", m.role).put("content", m.text == null ? "" : m.text));
-                }
+                for (Msg m : msgs) arr.put(new JSONObject().put("role", m.role).put("content", m.text == null ? "" : m.text));
                 body.put("model", model).put("messages", arr).put("temperature", o.temp);
                 if (!prov.equals("polli")) body.put("top_p", 0.95);
                 if (prov.equals("groq")) body.put("max_completion_tokens", max); else if (!prov.equals("polli")) body.put("max_tokens", max);
@@ -241,8 +232,8 @@ public final class Ai {
     }
 
     /** Lista de modelos del proveedor (caché 24 h) para cuando los nombres fijos ya no existan. */
-    static List<String> discover(Context ctx, String prov, String key, boolean vision) {
-        Prefs p = new Prefs(ctx); String ck = "models_" + prov + (vision ? "_v" : "");
+    static List<String> discover(Context ctx, String prov, String key) {
+        Prefs p = new Prefs(ctx); String ck = "models_" + prov;
         String cached = p.raw().getString(ck, ""); long t = p.raw().getLong(ck + "_t", 0);
         List<String> out = new ArrayList<>();
         try {
@@ -268,8 +259,7 @@ public final class Ai {
                     if (low.matches(".*(whisper|tts|guard|embed|playai|orpheus|compound|safeguard|rerank).*")) continue;
                     if (prov.equals("openrouter") && !low.endsWith(":free")) continue;
                     if (prov.equals("aihubmix") && !low.endsWith("-free")) continue;
-                    boolean isV = low.matches(".*(vision|scout|maverick|-vl|vl-|llava|qwen.*vl).*");
-                    if (prov.equals("groq") && vision != isV) continue;
+                    if (prov.equals("groq") && low.matches(".*(vision|scout|maverick|-vl|vl-|llava|qwen.*vl).*")) continue;
                 }
                 out.add(id);
             }
@@ -290,10 +280,9 @@ public final class Ai {
     }
 
     /** Un proveedor tipo OpenAI con rotación de llaves (60 s de descanso por llave en 429/401). */
-    private static Result viaOpenAI(Context ctx, String prov, List<String> keys, String sys, List<Msg> msgs, Opts o, boolean vision) throws ProvErr {
+    private static Result viaOpenAI(Context ctx, String prov, List<String> keys, String sys, List<Msg> msgs, Opts o) throws ProvErr {
         List<String> models = new ArrayList<>();
-        if (vision && prov.equals("groq")) { for (String m : GROQ_VISION) models.add(m); }
-        else for (String m : models(prov, o.adult)) models.add(m);
+        for (String m : models(prov, o.adult)) models.add(m);
         boolean discovered = false; ProvErr last = null;
         for (int mi = 0; mi < models.size() && mi < 10; mi++) {
             String model = models.get(mi);
@@ -312,7 +301,7 @@ public final class Ai {
             }
             if (mi == models.size() - 1 && !discovered) {
                 discovered = true;
-                for (String d : discover(ctx, prov, keys.get(0), vision)) if (!models.contains(d)) models.add(d);
+                for (String d : discover(ctx, prov, keys.get(0))) if (!models.contains(d)) models.add(d);
             }
         }
         throw last != null ? last : new ProvErr(prov, 404, "sin modelos");
@@ -334,42 +323,18 @@ public final class Ai {
                     break;
                 }
             }
-            if (mi == models.size() - 1 && !discovered) { discovered = true; for (String d : discover(ctx, "gemini", keys.get(0), false)) if (!models.contains(d)) models.add(d); }
+            if (mi == models.size() - 1 && !discovered) { discovered = true; for (String d : discover(ctx, "gemini", keys.get(0))) if (!models.contains(d)) models.add(d); }
         }
         throw last != null ? last : new ProvErr("gemini", 404, "sin modelos");
     }
 
     private static Result viaPolli(String sys, List<Msg> msgs, Opts o) throws ProvErr {
-        List<Msg> plain = new ArrayList<>(); for (Msg m : msgs) plain.add(new Msg(m.role, m.text));
-        String t = clean(call("polli", null, "openai", sys, plain, o));
+        String t = clean(call("polli", null, "openai", sys, msgs, o));
         if (reject(o, t)) { ProvErr e = new ProvErr("polli", 200, "se negó"); e.refusal = true; throw e; }
         Result r = new Result(); r.text = t; r.via = "Pollinations (sin llave)"; return r;
     }
 
-    private static Result viaServer(Context ctx, String base, String path, List<Msg> msgs) throws ProvErr {
-        try {
-            base = base.replaceAll("/+$", "").replaceAll("/chat$", "");
-            JSONArray arr = new JSONArray(); Msg img = null;
-            int from = Math.max(0, msgs.size() - 24);
-            for (int i = from; i < msgs.size(); i++) { Msg m = msgs.get(i); if (m.image != null) img = m; arr.put(new JSONObject().put("role", m.role).put("content", m.text == null ? "" : m.text)); }
-            Map<String, String> h = new HashMap<>(); h.put("X-Kira-User-Id", userId(ctx));
-            int[] st = {0}; String r; JSONObject d;
-            if (img != null) {
-                r = http(base + "/vision", "POST", h, new JSONObject().put("imageBase64", img.image).put("mimeType", "image/jpeg").put("prompt", img.text == null ? "Describe lo que ves" : img.text).toString(), 60000, st);
-                d = new JSONObject(r); if (st[0] >= 400) throw new ProvErr("server", st[0], d.optString("error"));
-                Result res = new Result(); res.text = clean(d.optString("description")); res.via = "Servidor · vision"; return res;
-            }
-            r = http(base + path, "POST", h, new JSONObject().put("messages", arr).toString(), 90000, st);
-            d = new JSONObject(r); if (st[0] >= 400) throw new ProvErr("server", st[0], d.optString("error"));
-            Result res = new Result(); res.text = clean(d.optString("reply")); res.via = "Servidor · " + d.optString("provider"); return res;
-        } catch (ProvErr e) { throw e; } catch (Exception e) { throw new ProvErr("server", 0, "sin conexión"); }
-    }
 
-    public static String userId(Context ctx) {
-        Prefs p = new Prefs(ctx); String id = p.raw().getString("user_id", null);
-        if (id == null) { id = java.util.UUID.randomUUID().toString(); p.put("user_id", id); }
-        return id;
-    }
 
     /** Modelo en el cel (sin internet). Si la respuesta suena a bot la vuelve a generar. */
     private static Result viaLocal(Context ctx, Opts o, List<Msg> msgs) throws ProvErr {
@@ -387,50 +352,28 @@ public final class Ai {
         Result r = new Result(); r.text = text; String id = Llm.active(ctx); r.via = "📴 Local · " + (id == null ? "" : Llm.model(id)[1].replaceAll("^\\S+ ", "")); r.local = true; return r;
     }
 
-    /** Cadena: Groq → OpenRouter → Cohere → AIHubMix → Gemini → servidor → Pollinations (sin llave) → modelo del cel. Sin internet o "Solo local": directo al modelo del cel. */
-    public static Result complete(Context ctx, String sys, List<Msg> msgs, Opts o, boolean vision) throws ProvErr {
+    /** Cadena: Groq → OpenRouter → Cohere → AIHubMix → Gemini → Pollinations (sin llave) → modelo del cel. Sin internet o "Solo local": directo al modelo del cel. */
+    public static Result complete(Context ctx, String sys, List<Msg> msgs, Opts o) throws ProvErr {
         Prefs p = new Prefs(ctx); List<String> errs = new ArrayList<>(); ProvErr last = null;
-        boolean local = !vision && !o.json && Llm.ready(ctx);
+        boolean local = !o.json && Llm.ready(ctx);
         if (local && p.flag("local_only", false)) { Result r = viaLocal(ctx, o, msgs); r.errs.addAll(errs); return r; }
         boolean net = online(ctx), offErr = false;
         if (!net) errs.add("sin internet");
         String sysCur = sys;
         if (net) for (String[] pv : OPENAI_PROVS) {
-            if (vision && !pv[0].equals("groq") && !pv[0].equals("openrouter")) continue;
             List<String> keys = p.keys(pv[0]); if (keys.isEmpty()) continue;
-            try { Result r = viaOpenAI(ctx, pv[0], keys, sysCur, msgs, o, vision); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) { offErr = true; break; } }
+            try { Result r = viaOpenAI(ctx, pv[0], keys, sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) { offErr = true; break; } }
             if (o.lastRejected != null && sysCur == sys) sysCur = sys + "\nCORRECCIÓN: ya te salió una respuesta con voz de bot/asistente, de superioridad o negando tener cuerpo. Eres Kira, una mujer real con cuerpo, de tú a tú; contesta como ella, sin pregunta al final.";
         }
         List<String> gem = p.geminiKeys();
         if (net && !offErr && !gem.isEmpty()) { try { Result r = viaGemini(ctx, gem, sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) offErr = true; } }
-        String srv = p.server();
-        if (net && !offErr && !srv.isEmpty() && !o.json) { try { Result r = viaServer(ctx, srv, p.multi() ? "/agent" : "/chat", msgs); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) offErr = true; } }
-        if (net && !offErr && !vision && p.raw().getBoolean("polli", true)) { try { Result r = viaPolli(sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
+        if (net && !offErr && p.raw().getBoolean("polli", true)) { try { Result r = viaPolli(sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
         if (local) { try { Result r = viaLocal(ctx, o, msgs); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
         if (o.lastRejected != null) { Result r = new Result(); r.text = o.lastRejected; r.via = "último intento"; r.errs.addAll(errs); return r; }
         if (last == null) throw new ProvErr("none", -1, !net ? "sin internet" + (Llm.supported() ? " y sin modelo local bajado (Ajustes → Kira sin internet)" : "") : "sin llaves");
         ProvErr fin = new ProvErr(last.prov, last.status, String.join("\n", errs)); fin.refusal = last.refusal; throw fin;
     }
 
-    // ---------------- modo multiagente (Planner -> Specialist -> Critic) ----------------
-    public static Result agent(Context ctx, String sys, List<Msg> msgs, Opts o, boolean vision) throws ProvErr {
-        Msg lastU = msgs.get(msgs.size() - 1);
-        Opts pj = new Opts(); pj.adult = o.adult; pj.json = true; pj.temp = 0.3; pj.max = 500;
-        String plan;
-        try {
-            List<Msg> one = new ArrayList<>(); one.add(new Msg("user", lastU.text == null ? "" : lastU.text));
-            Result pr = complete(ctx, "Eres el Planificador interno de Kira. Lee lo que pidió el usuario y arma un plan corto para contestarle bien. Devuelve SOLO JSON: {\"objetivo\":\"...\",\"pasos\":[\"...\"],\"tono\":\"...\",\"cuidado\":\"riesgos o datos que no se deben inventar\"}. Máximo 4 pasos.", one, pj, false);
-            plan = pr.text;
-        } catch (ProvErr e) { plan = "{\"objetivo\":\"responder directo\"}"; }
-        Result sp = complete(ctx, sys + "\n\n[Modo experto] Eres la especialista: resuelve lo que pide usando este plan interno (no lo menciones): " + plan + "\nNo digas que hiciste algo que no hiciste.", msgs, o, vision);
-        try {
-            List<Msg> one = new ArrayList<>(); one.add(new Msg("user", "Mensaje del usuario:\n" + lastU.text + "\n\nRespuesta propuesta de Kira:\n" + sp.text));
-            Opts oc = new Opts(); oc.adult = o.adult; oc.temp = 0.6; oc.max = 600;
-            Result cr = complete(ctx, sys + "\n\n[Modo crítica] Revisa la respuesta propuesta: quita datos inventados o inseguros, corrige errores y que suene 100% como Kira por WhatsApp (mexicana, sin narrar acciones, sin listas de robot salvo pasos). Si trae una línea ACCIONES: consérvala igual al final. Devuelve SOLO el mensaje final, nada más.", one, oc, false);
-            if (cr.text != null && cr.text.trim().length() > 1 && !isRefusal(cr.text)) { cr.via = "Plan → " + sp.via + " → Crítica"; cr.errs.addAll(sp.errs); return cr; }
-        } catch (ProvErr ignored) { }
-        return sp;
-    }
 
     /** Prueba una llave (lista modelos). Devuelve null si sirve, o el error. */
     public static String testKey(String prov, String key) {

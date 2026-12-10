@@ -1,4 +1,3 @@
 <resources>
     <string name="app_name">Kira AI</string>
-    <string name="hands_desc">Manos y ojos de Kira: lee el texto de la pantalla y toca, desliza o escribe SOLO cuando tú lo apruebas con \"Permitir\" en cada paso. Puedes pausarlo desde la notificación o el mosaico \"Manos Kira\". Apágalo cuando juegues Free Fire.</string>
 </resources>

@@ -14,13 +14,12 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 
-/** Recuerdos (los que pides), lo que Kira aprendió sola, y tus notas/recordatorios. */
+/** Recuerdos (los que pides) y lo que Kira aprendió sola. */
 public class MemoriesActivity extends Screen {
     private LinearLayout listBox; private String tab = "recuerdos"; private TextView[] tabs;
     @Override protected void onCreate(Bundle b) {
-        super.onCreate(b); setup("💜 Recuerdos y notas");
-        if (getIntent().getStringExtra("tab") != null) tab = getIntent().getStringExtra("tab");
-        LinearLayout tr = Ui.row(this); String[][] T = {{"recuerdos", "💜 Recuerdos"}, {"aprendido", "🧠 Aprendido"}, {"notas", "📝 Notas"}};
+        super.onCreate(b); setup("💜 Recuerdos");
+        LinearLayout tr = Ui.row(this); String[][] T = {{"recuerdos", "💜 Recuerdos"}, {"aprendido", "🧠 Aprendido"}};
         tabs = new TextView[T.length];
         for (int i = 0; i < T.length; i++) { final String id = T[i][0]; TextView t = Ui.text(this, T[i][1], 14, Color.WHITE); t.setGravity(Gravity.CENTER);
             t.setPadding(0, Ui.dp(this, 10), 0, Ui.dp(this, 10)); t.setTag(id); t.setOnClickListener(v -> { tab = id; render(); MainActivity.pop(v); }); tabs[i] = t;
@@ -60,16 +59,6 @@ public class MemoriesActivity extends Screen {
             List<String> l = Brain.autoMemories(this);
             if (l.isEmpty()) listBox.addView(Ui.text(this, "\nTodavía nada.", 15, Ui.MUTED));
             for (int i = l.size() - 1; i >= 0; i--) { final int idx = i; row(l.get(i), null, () -> Brain.deleteAutoMemory(this, idx)); }
-        } else {
-            listBox.addView(Ui.text(this, "Tus notas. En el chat: \"Kira, anota: …\". Recordatorios: botón ⏰ o pídeselo a Kira.", 14, Ui.MUTED));
-            EditText e = input("Nueva nota"); listBox.addView(e, Ui.lpm(this, -1, -2, 10));
-            Button add = Ui.button(this, "Guardar nota", 0xFF8A2BE2); listBox.addView(add, Ui.lpm(this, -1, -2, 8));
-            add.setOnClickListener(v -> { String t = e.getText().toString().trim(); if (t.length() < 1) return; Notes.add(this, t, 0); render(); });
-            List<Notes.Note> l = Notes.list(this);
-            if (l.isEmpty()) listBox.addView(Ui.text(this, "\nSin notas todavía.", 15, Ui.MUTED));
-            for (int i = l.size() - 1; i >= 0; i--) { Notes.Note n = l.get(i);
-                String sub = n.remindAt > 0 ? (n.remindAt > System.currentTimeMillis() ? "⏰ suena " : "⏰ sonó ") + Notes.fmt(n.remindAt) : f.format(new Date(n.t));
-                row(n.text, sub, () -> Notes.delete(this, n.t)); }
         }
     }
 }
