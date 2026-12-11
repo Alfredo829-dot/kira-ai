@@ -2,7 +2,7 @@
 
 App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp oscuro. **Puro chat.** Sin servidor propio: llama directo a proveedores gratis con TUS llaves (cifradas solo en tu cel). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** [Releases](../../releases) → `KiraAI-1.5.3.apk` (completa) y `KiraAI-Demo-1.5.3.apk` (demo de 30 min). Las anteriores siguen ahí.
+**Descarga:** [Releases](../../releases) → `KiraAI-1.5.4.apk` (completa) y `KiraAI-Demo-1.5.4.apk` (demo de 30 min). Las anteriores siguen ahí.
 
 ## Nuevo en 1.5 — puro chat
 **Se quitó** (pesaba, fallaba o pedía cosas de paga): voz (TTS, micrófono, zip de voz sherpa), visión / mandar fotos o archivos, Ojos (captura de pantalla), Manos (accesibilidad), llamadas, recordatorios/alarma, notas, dibujar con botón, stickers viejos, gestos 2D/3D, servidor y modo multiagente. Permisos: solo INTERNET, ACCESS_NETWORK_STATE y guardar en galería (Android ≤ 9). APK: 14 MB → 3.5 MB.
@@ -14,6 +14,14 @@ App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp os
 - **Avatar en video** que se repite en loop (silenciado). Si el video falla, queda la foto fija. ⋮ → Color del chat → "Kira quieta" para ahorrar batería.
 - **Psicología de plática invisible** en el prompt (`Brain.PSICO`): espejo, ganchos de curiosidad, tira-y-afloja juguetón, validación profunda, complicidad. Nunca lo menciona.
 - **Fotos por chat**, sin botones: "mándame foto de…", "hazme una imagen de…", "mándame una foto tuya". Sale burbuja "Kira está tomando la foto…" y luego la imagen. Tócala = pantalla completa + 💾 Guardar en galería (Pictures/Kira). Fotos de ella = su look, siempre adulta y vestida; packs/desnudos se rechazan en personaje. Si falla, lo dice en personaje.
+
+## Nuevo en 1.5.4
+- **Voz de Kira** (Gemini): una voz mexicana diseñada (Gemini Voices + TTS). Pega tu clave en **⋮ → Ajustes → 🔊 Voz de Kira (Gemini) → "Clave de Gemini (voz)"** (se guarda cifrada en el cel; el APK no trae ninguna clave).
+- **🔊 en cada mensaje de Kira**: toca para escucharlo, otra vez para parar (también en el menú al dejar presionado el mensaje: "🔊 Escuchar").
+- **⋮ → Ajustes → "Leer respuestas de Kira en voz alta"** (apagado por defecto) y "▶️ Probar la voz".
+- El audio se guarda en el cel: repetir un mensaje no gasta cuota. Plan gratis de Google: ~10 voces al día por modelo; Kira usa `gemini-3.8-flash-tts` y, si se acaba, `gemini-3.8-flash-lite-tts` (cuota propia).
+- Las voces diseñadas viven en el proyecto de Google de cada clave. Si tu clave no ve la voz original, Kira crea la suya sola (misma descripción) y la recuerda.
+- Sin voz del sistema de Android: si no hay clave o cuota, avisa con un mensaje corto. Funciona igual en la demo y no toca su contador.
 
 ## Nuevo en 1.5.3
 - **Exportar conversación** (⋮ → 📤 Exportar conversación): elige **Texto (.txt)** para leer o mandar, o **Respaldo (.json)** que guarda las fotos adentro. Luego **Guardar en el cel** (selector de archivos de Android) o **Compartir** (WhatsApp, Drive…).

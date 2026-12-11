@@ -51,7 +51,7 @@ public class SettingsActivity extends Screen {
         sw("🔊 Leer respuestas de Kira en voz alta", "voz_auto", false, false);
         Button vozTest = Ui.button(this, "▶️ Probar la voz", 0xFF3A3340); body.addView(vozTest, Ui.lpm(this, -1, -2, 6));
         vozTest.setOnClickListener(v -> { save(); Voz.speak(this, p, "Hola, soy Kira. Ya me escuchas, ¿qué onda?", null); });
-        note("También hay un 🔊 en cada mensaje de Kira para escucharlo cuando quieras. El audio se guarda en el cel para no gastar cuota otra vez. Si tu clave es de otro proyecto de Google, Kira crea su voz sola la primera vez.");
+        note("También hay un 🔊 en cada mensaje de Kira para escucharlo cuando quieras. El audio se guarda en el cel y repetirlo no gasta cuota. Ojo: el plan gratis de Google da unas 10 voces al día por modelo (Kira usa 2 modelos, ~20 al día); si se acaba, avisa y vuelve mañana. Si tu clave es de otro proyecto de Google, Kira crea su voz sola la primera vez.");
 
         // ---------- Kira ----------
         body.addView(Ui.title(this, "😈 Personalidad"));

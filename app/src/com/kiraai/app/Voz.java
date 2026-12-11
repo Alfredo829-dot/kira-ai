@@ -138,7 +138,7 @@ final class Voz {
     }
     private static String errMsg(R r) { try { return new JSONObject(r.body).getJSONObject("error").optString("message", ""); } catch (Exception e) { return ""; } }
     private static boolean voiceProblem(R r) { return (r.code == 404 || r.code == 403 || r.code == 400) && errMsg(r).toLowerCase().contains("voice"); }
-    private static boolean modelProblem(R r) { String m = errMsg(r).toLowerCase(); return r.code >= 500 || (r.code == 404 && !m.contains("voice")); }
+    private static boolean modelProblem(R r) { String m = errMsg(r).toLowerCase(); return r.code >= 500 || r.code == 429 || (r.code == 404 && !m.contains("voice")); }   // 429: la cuota gratis es POR MODELO, el alterno tiene la suya
 
     private static R tts(String key, String model, String voice, String text) {
         try {
@@ -153,16 +153,16 @@ final class Voz {
     }
 
     private static long createFailAt = 0; private static String createFailKey = "";
-    /** Crea la voz de Kira en el proyecto de ESTA clave (misma descripción; si la marcan por seguridad, una versión más suave). Devuelve el ID o null. */
+    /** Crea la voz de Kira en el proyecto de ESTA clave (misma descripción; si la marcan por seguridad al azar, reintenta hasta 3 veces). Devuelve el ID o null. */
     static String createVoice(String key) {
         String kh = sha(key);
         if (kh.equals(createFailKey) && System.currentTimeMillis() - createFailAt < 10 * 60_000L) { log("crear voz: falló hace poco con esta clave, no insisto"); return null; }
-        for (String desc : new String[]{DESC, DESC_SOFT}) {
+        for (String desc : new String[]{DESC, DESC_SOFT, DESC}) {   // el filtro de seguridad de Google falla al azar: se reintenta
             try {
                 JSONObject v = new JSONObject().put("model", MODEL).put("type", "prompted").put("display_name", "Kira AI").put("gender", "female").put("language_code", "es-MX")
                     .put("prompted", new JSONObject().put("input", desc));
                 R r = http("POST", API + "/voices", key, new JSONObject().put("store", true).put("voice", v).toString());
-                log("crear voz (" + (desc == DESC ? "original" : "suave") + ") → HTTP " + r.code + (r.code >= 400 ? " «" + errMsg(r) + "»" : ""));
+                log("crear voz (" + (desc == DESC_SOFT ? "suave" : "original") + ") → HTTP " + r.code + (r.code >= 400 ? " «" + errMsg(r) + "»" : ""));
                 if (r.code == 200) { String id = new JSONObject(r.body).optString("id", ""); if (!id.isEmpty()) return id; }
                 String m = errMsg(r).toLowerCase();
                 if (!(r.code == 400 && (m.contains("safety") || m.contains("flagged")))) break;   // solo se reintenta si fue por seguridad

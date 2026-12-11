@@ -322,6 +322,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     }
     /** 1.5.4: 🔊 de cada burbuja. Toca otra vez para parar. */
     private void speakItem(Item it, TextView btn) {
+        if (locked()) return;
         if (Voz.isActive(it.text)) { Voz.stop(); btn.setText("🔊"); return; }
         Voz.speak(this, prefs, it.text, st -> btn.setText(st == Voz.LOADING ? "⏳" : st == Voz.PLAYING ? "⏹" : "🔊"));
     }
