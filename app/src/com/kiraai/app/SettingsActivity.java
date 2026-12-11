@@ -115,7 +115,19 @@ public class SettingsActivity extends Screen {
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(localTick); p.put("persona_extra", persona.getText().toString().trim());
         if (imgUrl != null) { p.put("img_url", imgUrl.getText().toString().trim()); for (EditText e : keyFields) { String v = Prefs.cleanKey(e.getText().toString()); if (!v.isEmpty()) p.setSecret((String) e.getTag(), v); } } }
     @Override protected void onDestroy() { h.removeCallbacks(localTick); super.onDestroy(); }
-    @Override protected void onResume() { super.onResume(); h.removeCallbacks(localTick); if (localState != null) h.post(localTick); }
+    @Override protected void onResume() { super.onResume(); h.removeCallbacks(localTick); if (localState != null) h.post(localTick); testSnap(); }
+    /** Solo build de prueba: captura por software (la pantalla del emulador sale negra). t_snap=nombre, t_scroll=y en dp. */
+    private void testSnap() {
+        if (!Cfg.TEST) return; final String sn = getIntent().getStringExtra("t_snap"); if (sn == null) return;
+        final int sy = getIntent().getIntExtra("t_scroll", 0);
+        h.postDelayed(() -> { try {
+            android.widget.ScrollView sv = (android.widget.ScrollView) body.getParent(); sv.scrollTo(0, Ui.dp(this, sy));
+            h.postDelayed(() -> { try { android.view.View v = getWindow().getDecorView();
+                android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(v.getWidth(), v.getHeight(), android.graphics.Bitmap.Config.ARGB_8888); v.draw(new android.graphics.Canvas(b));
+                java.io.File o = new java.io.File(getExternalFilesDir(null), sn + ".png"); try (java.io.FileOutputStream fo = new java.io.FileOutputStream(o)) { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, fo); }
+                android.util.Log.i("KiraTest", "snap " + o); } catch (Exception e) { android.util.Log.w("KiraTest", "snap " + e); } }, 600);
+        } catch (Exception e) { android.util.Log.w("KiraTest", "snap " + e); } }, 800);
+    }
 
     // ---------- Kira sin internet (modelo en el cel) ----------
     private TextView localState; private ProgressBar localBar; private final List<Button> localBtns = new ArrayList<>(); private final List<Button> localPick = new ArrayList<>();

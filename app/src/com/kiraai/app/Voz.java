@@ -35,6 +35,8 @@ final class Voz {
     static final String DEF_VOICE = "voice_61zzb41mvqgo";
     static final String MODEL = "gemini-3.8-flash-tts", ALT = "gemini-3.8-flash-lite-tts";
     static final String DESC = "Voz femenina de veintidós años, seductora y atrevida, acento mexicano neutro sin jerga pesada, con refranes y modismos propios que suenan naturales, entrega juguetona y con intención, timbre cálido y grave en las risas, habla directa y sincera. Suena como una persona real hablando, no como una locutora ni como una voz sintética, con respiraciones y pausas naturales.";
+    /** Si Google marca la descripción como insegura al crear la voz, se reintenta con esta versión más suave. */
+    static final String DESC_SOFT = "Voz femenina de veintidós años, juguetona y cálida, acento mexicano neutro sin jerga pesada, con refranes y modismos propios que suenan naturales, entrega con intención, timbre cálido y grave en las risas, habla directa y sincera. Suena como una persona real hablando, no como una locutora ni como una voz sintética, con respiraciones y pausas naturales.";
     static final String KEY_NAME = "voz_gem";   // Prefs.secret(...)
     static final int IDLE = 0, LOADING = 1, PLAYING = 2;
 
@@ -49,7 +51,7 @@ final class Voz {
     private static boolean warnedNoKey = false;
 
     static void log(String s) { if (Cfg.TEST) android.util.Log.i("KiraVoz", s); }
-    private static void toast(Context c, String s) { final Context a = c.getApplicationContext(); MAIN.post(() -> Toast.makeText(a, s, Toast.LENGTH_LONG).show()); }
+    private static void toast(Context c, String s) { log("toast: " + s); final Context a = c.getApplicationContext(); MAIN.post(() -> Toast.makeText(a, s, Toast.LENGTH_LONG).show()); }
     private static void state(Listener l, int st) { if (l != null) MAIN.post(() -> l.on(st)); }
 
     static String apiKey(Prefs p) { String k = p.secret(KEY_NAME); if (k.isEmpty()) k = p.geminiKey(); return k; }
@@ -150,16 +152,23 @@ final class Voz {
         } catch (Exception e) { R r = new R(); r.code = -1; r.err = "json"; r.body = ""; return r; }
     }
 
-    /** Crea la voz de Kira en el proyecto de ESTA clave (misma descripción). Devuelve el ID o null. */
+    private static long createFailAt = 0; private static String createFailKey = "";
+    /** Crea la voz de Kira en el proyecto de ESTA clave (misma descripción; si la marcan por seguridad, una versión más suave). Devuelve el ID o null. */
     static String createVoice(String key) {
-        try {
-            JSONObject v = new JSONObject().put("model", MODEL).put("type", "prompted").put("display_name", "Kira AI").put("gender", "female").put("language_code", "es-MX")
-                .put("prompted", new JSONObject().put("input", DESC));
-            R r = http("POST", API + "/voices", key, new JSONObject().put("store", true).put("voice", v).toString());
-            log("crear voz → HTTP " + r.code + (r.code >= 400 ? " «" + errMsg(r) + "»" : ""));
-            if (r.code != 200) return null;
-            String id = new JSONObject(r.body).optString("id", ""); return id.isEmpty() ? null : id;
-        } catch (Exception e) { return null; }
+        String kh = sha(key);
+        if (kh.equals(createFailKey) && System.currentTimeMillis() - createFailAt < 10 * 60_000L) { log("crear voz: falló hace poco con esta clave, no insisto"); return null; }
+        for (String desc : new String[]{DESC, DESC_SOFT}) {
+            try {
+                JSONObject v = new JSONObject().put("model", MODEL).put("type", "prompted").put("display_name", "Kira AI").put("gender", "female").put("language_code", "es-MX")
+                    .put("prompted", new JSONObject().put("input", desc));
+                R r = http("POST", API + "/voices", key, new JSONObject().put("store", true).put("voice", v).toString());
+                log("crear voz (" + (desc == DESC ? "original" : "suave") + ") → HTTP " + r.code + (r.code >= 400 ? " «" + errMsg(r) + "»" : ""));
+                if (r.code == 200) { String id = new JSONObject(r.body).optString("id", ""); if (!id.isEmpty()) return id; }
+                String m = errMsg(r).toLowerCase();
+                if (!(r.code == 400 && (m.contains("safety") || m.contains("flagged")))) break;   // solo se reintenta si fue por seguridad
+            } catch (Exception e) { break; }
+        }
+        createFailKey = kh; createFailAt = System.currentTimeMillis(); return null;
     }
 
     /** Pide el audio. Devuelve un WAV completo o null (ya avisó con toast). */
@@ -168,6 +177,11 @@ final class Voz {
         boolean created = false; R r = null;
         for (String model : new String[]{MODEL, ALT}) {
             r = tts(key, model, voice, text);
+            if (r.code != 200 && voiceProblem(r) && !created && !voice.equals(DEF_VOICE)) {   // quizá la clave sí ve la voz original
+                log("voz " + voice + " no sirve con esta clave → pruebo la original");
+                R r0 = tts(key, model, DEF_VOICE, text);
+                if (r0.code == 200) { p.put("voz_id", DEF_VOICE); voice = DEF_VOICE; r = r0; }
+            }
             if (r.code != 200 && voiceProblem(r) && !created) {
                 created = true;
                 log("voz " + voice + " no existe para esta clave → creando una");
