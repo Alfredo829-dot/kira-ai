@@ -36,7 +36,7 @@ final class ChatIO {
             if (m.role.equals("system")) continue;
             String who = m.role.equals("user") ? "Tú" : "Kira";
             String tx = m.text == null ? "" : m.text.trim();
-            if (m.img != null) tx = "[foto]" + (tx.isEmpty() ? "" : " " + tx);
+            if ((m.img != null || "foto perdida".equals(m.via)) && !tx.startsWith("[foto]")) tx = "[foto]" + (tx.isEmpty() ? "" : " " + tx);
             sb.append('[').append(f.format(new Date(m.t > 0 ? m.t : System.currentTimeMillis()))).append("] ").append(who).append(": ").append(tx.replace("\n", "\n    ")).append('\n');
         }
         return sb.toString();
@@ -83,8 +83,9 @@ final class ChatIO {
             if (!b64.isEmpty()) {
                 try { byte[] b = Base64.decode(b64, Base64.DEFAULT); String key = "i" + System.currentTimeMillis() + i; java.io.FileOutputStream fo = new java.io.FileOutputStream(Img.file(c, key)); fo.write(b); fo.close(); m.img = key; } catch (Exception ignored) { }
             }
+            if (m.img == null && o.has("im") && !"foto perdida".equals(m.via)) m.via = "foto perdida";   // la foto venía pero no se pudo restaurar
             if (m.role.equals("system")) continue;
-            if (m.text.isEmpty() && m.img == null) continue;
+            if (m.text.isEmpty() && m.img == null && !"foto perdida".equals(m.via)) continue;
             out.add(m);
         }
         return out;
