@@ -253,7 +253,13 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         }
         String meta = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(it.t)) + (me ? " ✓✓" : "");
         TextView tm = Ui.text(this, meta, 11, 0xFFC9C0D3); tm.setGravity(Gravity.END);
-        b.addView(tm, Ui.lp(-1, -2));
+        if (!me && !sys && !Voz.clean(it.text).isEmpty()) {   // 1.5.4: botón 🔊 en cada mensaje de Kira
+            LinearLayout mr = Ui.row(this); mr.setGravity(Gravity.CENTER_VERTICAL);
+            TextView sp = Ui.text(this, "🔊", 17, Color.WHITE); sp.setPadding(Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 14), Ui.dp(this, 2)); sp.setContentDescription("Escuchar a Kira");
+            sp.setOnClickListener(v -> speakItem(it, sp));
+            mr.addView(sp, new LinearLayout.LayoutParams(-2, -2)); mr.addView(tm, new LinearLayout.LayoutParams(0, -2, 1));
+            b.addView(mr, Ui.lp(-1, -2));
+        } else b.addView(tm, Ui.lp(-1, -2));
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2); bp.bottomMargin = Ui.dp(this, 10);
         wrap.addView(b, bp);
         TextView badge = Ui.text(this, it.reac == null ? "" : it.reac, 15, Color.WHITE);
@@ -299,6 +305,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         }
         List<String> acts = new ArrayList<>();
         if (it.text != null && !it.text.isEmpty()) { acts.add("📋 Copiar"); acts.add("📤 Compartir"); acts.add("💜 Guardar como recuerdo"); }
+        if (it.role.equals("assistant") && !Voz.clean(it.text).isEmpty()) acts.add("🔊 Escuchar");
         if (it.img != null) acts.add("💾 Guardar foto en galería");
         if (it.role.equals("assistant") && isLastKira(it)) acts.add("↻ Otra respuesta");
         acts.add("🗑 Borrar mensaje");
@@ -313,12 +320,18 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         pw.showAtLocation(root, Gravity.TOP | Gravity.START, Math.max(Ui.dp(this, 8), Math.min(loc[0], getResources().getDisplayMetrics().widthPixels - box.getMeasuredWidth() - Ui.dp(this, 8))), y);
         box.setScaleX(0.85f); box.setScaleY(0.85f); box.setAlpha(0f); box.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(180).setInterpolator(new DecelerateInterpolator()).start();
     }
+    /** 1.5.4: 🔊 de cada burbuja. Toca otra vez para parar. */
+    private void speakItem(Item it, TextView btn) {
+        if (Voz.isActive(it.text)) { Voz.stop(); btn.setText("🔊"); return; }
+        Voz.speak(this, prefs, it.text, st -> btn.setText(st == Voz.LOADING ? "⏳" : st == Voz.PLAYING ? "⏹" : "🔊"));
+    }
     private boolean isLastKira(Item it) { int i = items.indexOf(it); return i >= 0 && i > lastUserIndex(); }
     private int lastUserIndex() { for (int i = items.size() - 1; i >= 0; i--) if (items.get(i).role.equals("user")) return i; return -1; }
     private void bubbleAction(String a, Item it) {
         if (a.startsWith("📋")) { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Kira", it.text)); toast("Copiado"); }
         else if (a.startsWith("📤")) startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it.text), "Compartir"));
         else if (a.startsWith("💜")) { Memories.add(this, it.text); toast("Guardado en recuerdos 💜"); }
+        else if (a.startsWith("🔊")) Voz.speak(this, prefs, it.text, null);
         else if (a.startsWith("💾")) saveImage(it);
         else if (a.startsWith("↻")) regenerate();
         else if (a.startsWith("🗑")) { items.remove(it); save(); renderAll(); }
@@ -376,7 +389,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         }
         scheduleIdle();
     }
-    @Override protected void onPause() { super.onPause(); resumed = false; stage.setRunning(false); h.removeCallbacks(idleTick); if (demo != null) demo.pause(); }
+    @Override protected void onPause() { super.onPause(); resumed = false; Voz.stop(); stage.setRunning(false); h.removeCallbacks(idleTick); if (demo != null) demo.pause(); }
     @Override protected void onDestroy() { if (live == this) live = null; stage.release(); super.onDestroy(); }
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); testHook(i); handleShare(i); if (resumed) receiveShared(); }
 
@@ -440,6 +453,11 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         String sn = in.getStringExtra("t_snap"); if (sn != null) { h.postDelayed(() -> snap(sn), 300); return; }
         if (!Cfg.TEST || in == null) return;
         if (in.hasExtra("t_keys")) { int[] n = new int[8]; for (String l : in.getStringExtra("t_keys").split(";")) { int e = l.indexOf('='); if (e < 1) continue; String pv = l.substring(0, e).trim(), k = l.substring(e + 1).trim(); int idx = n[pv.length() % 8]++; prefs.setSecret(Prefs.keyName(pv, idx), k); } android.util.Log.i("KiraTest", "llaves de prueba cargadas"); }
+        if (in.hasExtra("t_vozkey")) { prefs.setSecret(Voz.KEY_NAME, in.getStringExtra("t_vozkey")); android.util.Log.i("KiraTest", "clave de voz de prueba " + (in.getStringExtra("t_vozkey").isEmpty() ? "borrada" : "cargada")); }
+        if (in.hasExtra("t_vozid")) { prefs.put("voz_id", in.getStringExtra("t_vozid")); android.util.Log.i("KiraTest", "voz_id=" + in.getStringExtra("t_vozid")); }
+        if (in.hasExtra("t_vozauto")) prefs.put("voz_auto", in.getBooleanExtra("t_vozauto", false));
+        if (in.getBooleanExtra("t_vozclear", false)) { Voz.clearCache(this); android.util.Log.i("KiraTest", "caché de voz borrada"); }
+        if (in.hasExtra("t_vozplay")) { String vt = in.getStringExtra("t_vozplay"); if (vt == null || vt.isEmpty()) { for (int i = items.size() - 1; i >= 0; i--) if (items.get(i).role.equals("assistant") && !Voz.clean(items.get(i).text).isEmpty()) { vt = items.get(i).text; break; } } final String vt2 = vt; h.postDelayed(() -> Voz.speak(this, prefs, vt2, null), 500); }
         if (in.hasExtra("t_adult")) prefs.put("adult", in.getBooleanExtra("t_adult", false));
         if (in.hasExtra("t_polli")) prefs.put("polli", in.getBooleanExtra("t_polli", true));
         if (in.hasExtra("t_mood")) { prefs.put("mood", in.getStringExtra("t_mood")); stage.setMood(Humano.eff(prefs)); refreshStatus(); }
@@ -890,6 +908,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
                 if (idx[0] < parts.size()) { h.postDelayed(() -> setBusy(true), 200); h.postDelayed(step[0], 450 + Math.min(2600, parts.get(idx[0]).length() * 40)); return; }
             }
             setBusy(false);
+            if (resumed && !locked() && prefs.flag("voz_auto", false) && !parts.isEmpty()) Voz.speak(MainActivity.this, prefs, android.text.TextUtils.join(" ", parts), null);   // 1.5.4
             if (ft != null) { boolean other = ft.startsWith("OBJ:"); String w = other ? ft.substring(4).trim() : ft; photoPrompt(Img.prompt(w, !other), !other); }
             scheduleIdle();
         };

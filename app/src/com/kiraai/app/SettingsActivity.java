@@ -43,6 +43,16 @@ public class SettingsActivity extends Screen {
         sw("🆓 Si no hay llaves o todas fallan: Pollinations gratis sin llave", "polli", true, false);
         note("Orden: Groq → OpenRouter → Cohere → AIHubMix → Gemini → Pollinations. Pollinations es más lento y básico, pero no pide llave.");
 
+        // ---------- voz (1.5.4) ----------
+        header("🔊 Voz de Kira (Gemini)", "https://aistudio.google.com/app/apikey");
+        note("Kira habla con una voz mexicana de Gemini. Pega aquí tu clave de Gemini (la misma de AI Studio sirve). Se guarda cifrada solo en tu cel.");
+        EditText vozKey = keyField("Clave de Gemini (voz)  (AIza…)", Voz.KEY_NAME); keyFields.add(vozKey);
+        vozKey.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        sw("🔊 Leer respuestas de Kira en voz alta", "voz_auto", false, false);
+        Button vozTest = Ui.button(this, "▶️ Probar la voz", 0xFF3A3340); body.addView(vozTest, Ui.lpm(this, -1, -2, 6));
+        vozTest.setOnClickListener(v -> { save(); Voz.speak(this, p, "Hola, soy Kira. Ya me escuchas, ¿qué onda?", null); });
+        note("También hay un 🔊 en cada mensaje de Kira para escucharlo cuando quieras. El audio se guarda en el cel para no gastar cuota otra vez. Si tu clave es de otro proyecto de Google, Kira crea su voz sola la primera vez.");
+
         // ---------- Kira ----------
         body.addView(Ui.title(this, "😈 Personalidad"));
         sw("🔥 +18 (plática libre entre adultos)", "adult", false, true);
