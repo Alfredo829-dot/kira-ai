@@ -2,7 +2,7 @@
 
 App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp oscuro. **Puro chat.** Sin servidor propio: llama directo a proveedores gratis con TUS llaves (cifradas solo en tu cel). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** [Releases](../../releases) → `KiraAI-1.5.2.apk` (completa) y `KiraAI-Demo-1.5.2.apk` (demo de 30 min). Las anteriores siguen ahí.
+**Descarga:** [Releases](../../releases) → `KiraAI-1.5.3.apk` (completa) y `KiraAI-Demo-1.5.3.apk` (demo de 30 min). Las anteriores siguen ahí.
 
 ## Nuevo en 1.5 — puro chat
 **Se quitó** (pesaba, fallaba o pedía cosas de paga): voz (TTS, micrófono, zip de voz sherpa), visión / mandar fotos o archivos, Ojos (captura de pantalla), Manos (accesibilidad), llamadas, recordatorios/alarma, notas, dibujar con botón, stickers viejos, gestos 2D/3D, servidor y modo multiagente. Permisos: solo INTERNET, ACCESS_NETWORK_STATE y guardar en galería (Android ≤ 9). APK: 14 MB → 3.5 MB.
@@ -14,6 +14,14 @@ App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp os
 - **Avatar en video** que se repite en loop (silenciado). Si el video falla, queda la foto fija. ⋮ → Color del chat → "Kira quieta" para ahorrar batería.
 - **Psicología de plática invisible** en el prompt (`Brain.PSICO`): espejo, ganchos de curiosidad, tira-y-afloja juguetón, validación profunda, complicidad. Nunca lo menciona.
 - **Fotos por chat**, sin botones: "mándame foto de…", "hazme una imagen de…", "mándame una foto tuya". Sale burbuja "Kira está tomando la foto…" y luego la imagen. Tócala = pantalla completa + 💾 Guardar en galería (Pictures/Kira). Fotos de ella = su look, siempre adulta y vestida; packs/desnudos se rechazan en personaje. Si falla, lo dice en personaje.
+
+## Nuevo en 1.5.3
+- **Exportar conversación** (⋮ → 📤 Exportar conversación): elige **Texto (.txt)** para leer o mandar, o **Respaldo (.json)** que guarda las fotos adentro. Luego **Guardar en el cel** (selector de archivos de Android) o **Compartir** (WhatsApp, Drive…).
+- **Importar conversación** (⋮ → 📥 Importar conversación): abre un .json o .txt. Pregunta **Reemplazar chat actual** o **Añadir al final**. Kira sigue la plática con ese historial.
+- También puedes **compartir** un .txt/.json hacia Kira desde otra app y te pregunta si lo importas. Compartir fotos sigue igual.
+- El .txt usa líneas `[fecha hora] Tú: …` / `[fecha hora] Kira: …`; las fotos salen como `[foto]`. Al importar un .txt, el mensaje de foto conserva la marca `[foto]`.
+- En la demo también funciona y no reinicia ni cambia el contador de 30 min. Importar no genera fotos.
+- Sin permisos nuevos.
 
 ## Nuevo en 1.5.2
 - **Arreglo: fotos de más.** En 1.5.1 la app obedecía la etiqueta oculta [FOTO: …] del modelo aunque él no hubiera pedido foto (el modelo la ponía seguido después de una foto anterior), y el respaldo de "imagínate…" también podía disparar. Ahora la foto sale SOLO si el último mensaje de él pide foto. La etiqueta siempre se quita del texto. Comentarios como "ya vi tu foto, qué bonita", "me gustó la foto", "qué foto tan bonita", "cómo te ves de ánimo" ya no cuentan como pedido.
