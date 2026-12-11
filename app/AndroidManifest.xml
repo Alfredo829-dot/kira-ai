@@ -15,7 +15,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
             </intent-filter>
+            <!-- 1.5.3: recibir conversaciones compartidas (.txt / .json) -->
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/json" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
         </activity>
+        <provider android:name="com.kiraai.app.ChatIO$ShareProvider" android:authorities="com.kiraai.app.share" android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".SettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".MemoriesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>

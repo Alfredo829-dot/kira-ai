@@ -99,8 +99,20 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         if (!Intent.ACTION_SEND.equals(a) && !Intent.ACTION_SEND_MULTIPLE.equals(a)) return;
         pendingShare = in; setIntent(new Intent(this, MainActivity.class));
     }
+    /** 1.5.3: conversación compartida (.txt/.json o texto) → preguntar si se importa. */
+    private boolean sharedChat(Intent in) {
+        String type = in.getType() == null ? "" : in.getType().toLowerCase();
+        boolean texty = type.startsWith("text/") || type.equals("application/json") || type.equals("application/octet-stream");
+        if (!texty || Intent.ACTION_SEND_MULTIPLE.equals(in.getAction())) return false;
+        Uri u = null; try { u = in.getParcelableExtra(Intent.EXTRA_STREAM); if (u == null && in.getClipData() != null && in.getClipData().getItemCount() > 0) u = in.getClipData().getItemAt(0).getUri(); } catch (Exception ignored) { }
+        final Uri fu = u; final String txt = in.getStringExtra(Intent.EXTRA_TEXT);
+        if (fu == null && txt == null) return false;
+        imgExec.execute(() -> { String s = fu != null ? readAll(fu) : txt; h.post(() -> offerImport(s)); });
+        return true;
+    }
     private void receiveShared() {
         Intent in = pendingShare; pendingShare = null; if (in == null) return;
+        if (sharedChat(in)) return;
         java.util.List<Uri> us = new ArrayList<>();
         try {
             if (Intent.ACTION_SEND_MULTIPLE.equals(in.getAction())) { java.util.List<Uri> l = in.getParcelableArrayListExtra(Intent.EXTRA_STREAM); if (l != null) us.addAll(l); }
@@ -436,6 +448,90 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         String say = in.getStringExtra("t_say"); if (say != null) h.postDelayed(() -> send(say), 600);
     }
 
+
+    // ================= 1.5.3 exportar / importar conversación =================
+    private static final int RQ_SAVE_TXT = 531, RQ_SAVE_JSON = 532, RQ_OPEN = 533;
+    private String pendingExport; private boolean pendingExportJson;
+
+    private List<ChatIO.Msg> snapshot() {
+        List<ChatIO.Msg> l = new ArrayList<>();
+        for (Item it : items) { ChatIO.Msg m = new ChatIO.Msg(); m.role = it.role; m.text = it.text; m.via = it.via; m.reac = it.reac; m.img = it.img; m.src = it.src; m.t = it.t; l.add(m); }
+        return l;
+    }
+    private void exportDialog() {
+        final String[] opts = {"📄 Texto (.txt), para leer o mandar", "🗂 Respaldo (.json), con las fotos, para seguir después"};
+        new AlertDialog.Builder(this).setTitle("📤 Exportar conversación").setItems(opts, (d, w) -> {
+            boolean json = w == 1;
+            try { pendingExport = json ? ChatIO.toJson(this, snapshot()) : ChatIO.toTxt(snapshot()); } catch (Exception e) { toast("No se pudo preparar el archivo"); return; }
+            pendingExportJson = json;
+            new AlertDialog.Builder(this).setTitle("📤 Exportar " + (json ? ".json" : ".txt"))
+                .setItems(new String[]{"💾 Guardar en el cel", "📤 Compartir (WhatsApp, Drive…)"}, (d2, w2) -> { if (w2 == 0) saveDoc(json); else shareExport(json); }).show();
+        }).show();
+    }
+    private String exportName(boolean json) { return "kira-chat-" + ChatIO.stamp() + (json ? ".json" : ".txt"); }
+    private void saveDoc(boolean json) {
+        try { Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(json ? "application/json" : "text/plain").putExtra(Intent.EXTRA_TITLE, exportName(json));
+            startActivityForResult(i, json ? RQ_SAVE_JSON : RQ_SAVE_TXT); } catch (Exception e) { toast("Este cel no deja guardar archivos así; usa Compartir"); }
+    }
+    private void shareExport(boolean json) {
+        try {
+            File d = new File(getCacheDir(), "share"); d.mkdirs(); File f = new File(d, exportName(json));
+            java.io.FileOutputStream fo = new java.io.FileOutputStream(f); fo.write(pendingExport.getBytes("UTF-8")); fo.close();
+            Uri u = Uri.parse("content://" + getPackageName() + ".share/" + f.getName());
+            Intent s = new Intent(Intent.ACTION_SEND).setType(json ? "application/json" : "text/plain").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            s.setClipData(ClipData.newRawUri(f.getName(), u));
+            startActivity(Intent.createChooser(s, "Compartir conversación"));
+        } catch (Exception e) { toast("No se pudo compartir"); }
+    }
+    private void importPick() {
+        try { Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"application/json", "text/plain", "application/octet-stream"});
+            startActivityForResult(i, RQ_OPEN); } catch (Exception e) { toast("Este cel no deja abrir archivos"); }
+    }
+    @Override protected void onActivityResult(int rq, int rc, Intent data) {
+        super.onActivityResult(rq, rc, data);
+        if (rc != RESULT_OK || data == null || data.getData() == null) return;
+        Uri u = data.getData();
+        if ((rq == RQ_SAVE_TXT || rq == RQ_SAVE_JSON) && pendingExport != null) {
+            try { java.io.OutputStream o = getContentResolver().openOutputStream(u, "wt"); o.write(pendingExport.getBytes("UTF-8")); o.close(); toast("Conversación guardada ✓"); }
+            catch (Exception e) { toast("No se pudo guardar"); }
+            return;
+        }
+        if (rq == RQ_OPEN) { final Uri uu = u; imgExec.execute(() -> { String s = readAll(uu); h.post(() -> offerImport(s)); }); }
+    }
+    private String readAll(Uri u) {
+        try (java.io.InputStream in = getContentResolver().openInputStream(u); java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream()) {
+            if (in == null) return null; byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) { bo.write(b, 0, n); if (bo.size() > 30_000_000) break; }
+            return bo.toString("UTF-8");
+        } catch (Exception e) { return null; }
+    }
+    private String pendingImportText;
+    private void offerImport(String content) {
+        if (locked()) { toast("La demo está bloqueada"); return; }
+        List<ChatIO.Msg> l = ChatIO.parse(this, content);
+        if (l == null || l.isEmpty()) { new AlertDialog.Builder(this).setTitle("📥 Importar").setMessage("No entendí ese archivo. Usa un .json exportado por Kira o un .txt con líneas \"Tú: …\" y \"Kira: …\".").setPositiveButton("OK", null).show(); return; }
+        final List<ChatIO.Msg> fl = l;
+        boolean onlyGreeting = items.size() <= 1;
+        if (onlyGreeting) { applyImport(fl, true); return; }
+        new AlertDialog.Builder(this).setTitle("📥 Importar conversación").setMessage("Encontré " + fl.size() + " mensajes. ¿Qué hago con el chat actual?")
+            .setPositiveButton("Reemplazar chat actual", (d, w) -> applyImport(fl, true))
+            .setNeutralButton("Añadir al final", (d, w) -> applyImport(fl, false))
+            .setNegativeButton("Cancelar", null).show();
+    }
+    private void applyImport(List<ChatIO.Msg> l, boolean replace) {
+        if (replace) items.clear();
+        else if (items.size() == 1 && lastUserIndex() < 0) items.clear();   // solo el saludo
+        long now = System.currentTimeMillis(); int k = 0;
+        for (ChatIO.Msg m : l) {
+            Item it = new Item(); it.role = m.role; it.text = m.text; it.via = m.via == null ? "importado" : m.via; it.reac = m.reac; it.img = m.img; it.src = m.src;
+            it.t = m.t > 0 ? m.t : now - (l.size() - k) * 1000L; k++;
+            items.add(it);
+        }
+        while (items.size() > 400) items.remove(0);
+        save(); renderAll();
+        toast(replace ? "Conversación importada ✓" : "Mensajes añadidos ✓");
+    }
+
     // ================= menú ⋮ =================
     private void openMenu(View anchor) {
         PopupMenu m = new PopupMenu(this, anchor);
@@ -447,6 +543,8 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         m.getMenu().add(0, 6, 0, "🌈 Color del chat");
         m.getMenu().add(0, 7, 0, "⚙️ Ajustes");
         m.getMenu().add(0, 8, 0, "🗑 Borrar chat");
+        m.getMenu().add(0, 9, 0, "📤 Exportar conversación");
+        m.getMenu().add(0, 10, 0, "📥 Importar conversación");
         m.setOnMenuItemClickListener(mi -> {
             switch (mi.getItemId()) {
                 case 1: pickMood(); break;
@@ -456,6 +554,8 @@ public class MainActivity extends Activity implements DemoLock.Listener {
                 case 5: searchChat(); break;
                 case 6: pickTheme(); break;
                 case 7: go(SettingsActivity.class); break;
+                case 9: exportDialog(); break;
+                case 10: importPick(); break;
                 case 8: new AlertDialog.Builder(this).setMessage("¿Borrar toda la conversación?").setPositiveButton("Borrar", (d, w) -> resetChat(this)).setNegativeButton("No", null).show(); break;
             }
             return true;

@@ -24,7 +24,8 @@ if [ "${DEMO:-0}" = 1 ]; then
 else APK="KiraAI-$VER.apk"; fi
 if [ "${TEST:-0}" = 1 ]; then sed -i 's/static boolean TEST = false;/static boolean TEST = true;/' $CFG; APK="/tmp/${APK%.apk}-test-solo-emulador.apk"; fi
 MAN=AndroidManifest.xml
-if [ "${TEST:-0}" = 1 ]; then MAN=/tmp/kira-man-$$.xml; sed 's#usesCleartextTraffic="false"#usesCleartextTraffic="true"#' AndroidManifest.xml > $MAN; fi
+if [ "${DEMO:-0}" = 1 ]; then M2=/tmp/kira-man-demo-$$.xml; sed 's#android:authorities="com.kiraai.app.share"#android:authorities="com.kiraai.demo.share"#' "$MAN" > $M2; MAN=$M2; fi
+if [ "${TEST:-0}" = 1 ]; then MT=/tmp/kira-man-$$.xml; sed 's#usesCleartextTraffic="false"#usesCleartextTraffic="true"#' "$MAN" > $MT; MAN=$MT; fi
 rm -rf "$OUT"; mkdir -p "$OUT/cls" "$OUT/compiled" "$OUT/compiled-demo" "$OUT/gen" "$OUT/dex"
 "$BT/aapt2" compile --dir res -o "$OUT/compiled"
 OVER=()
