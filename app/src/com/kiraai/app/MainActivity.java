@@ -552,7 +552,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     /** Motor "Gemini (mi app)": Kira contesta en personaje, se copia el prompt y se abre la app oficial de Gemini (o gemini.google.com). */
     static final String GEM_PREFIX = "Skill Kira photo profesional: ";
     private void geminiPhoto(String prompt) {
-        prompt = GEM_PREFIX + prompt;   // 1.5.2: prefijo pedido por Alfredo (va al texto compartido y al portapapeles)
+        prompt = GEM_PREFIX + prompt; if (Cfg.TEST) android.util.Log.i("KiraFoto", "gemini prompt: " + prompt);   // 1.5.2: prefijo pedido por Alfredo (va al texto compartido y al portapapeles)
         prefs.put("gem_pending", String.valueOf(System.currentTimeMillis()));
         add("assistant", Humano.pick(GEM_WAIT), "gemini");
         try { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Kira", prompt)); } catch (Exception ignored) { }
