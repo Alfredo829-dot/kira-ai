@@ -542,6 +542,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     private static final String[] PHOTO_OTHER = {"va, ahí te va 🎨", "órale, mira", "a ver qué tal quedó", "ten, chécalo"};
     private static final String[] PHOTO_FAIL = {"chale, se me trabó la cámara 😩 pídemela otra vez en un ratito", "uy no cargó wey, el internet anda de malas. luego te la mando", "nel, no salió la foto 😒 al rato lo intento otra vez"};
     private static final String[] PHOTO_NO = {"jaja nel, esas fotos no las mando 😏 pídeme otra cosa", "uy no wey, de esas no. pero una normal sí te la mando", "eso se queda en tu imaginación jaja 😈"};
+    private static final Pattern FOTO_TAG_ANY = Pattern.compile("\\[\\s*(?:FOTO|PHOTO|IMG|IMAGEN)\\b[^\\]\\n]*\\]?", Pattern.CASE_INSENSITIVE);
     private static final Pattern FOTO_TAG = Pattern.compile("\\[\\s*(?:FOTO|PHOTO|IMG|IMAGEN)\\s*:\\s*([^\\]\\n]{0,400})\\]?", Pattern.CASE_INSENSITIVE);
     private static final Pattern IMAGINE = Pattern.compile("(?i)\\b(imag[ií]na(?:te)?|imaginaci[oó]n|no puedo (?:mandar|enviar|mandarte|enviarte) (?:fotos|im[aá]genes)|no tengo c[aá]mara)\\b");
     private static final String[] GEM_WAIT = {"va, dame un segundo 😏", "órale, deja me tomo la foto 📸", "sale, ahorita te la paso 😏", "va va, dame tantito 📸"};
@@ -549,7 +550,9 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     private static boolean geminiEngine(Prefs p) { return !Cfg.DEMO && p.str("photo_engine", "link").equals("gemini"); }
 
     /** Motor "Gemini (mi app)": Kira contesta en personaje, se copia el prompt y se abre la app oficial de Gemini (o gemini.google.com). */
+    static final String GEM_PREFIX = "Skill Kira photo profesional: ";
     private void geminiPhoto(String prompt) {
+        prompt = GEM_PREFIX + prompt; if (Cfg.TEST) android.util.Log.i("KiraFoto", "gemini prompt: " + prompt);   // 1.5.2: prefijo pedido por Alfredo (va al texto compartido y al portapapeles)
         prefs.put("gem_pending", String.valueOf(System.currentTimeMillis()));
         add("assistant", Humano.pick(GEM_WAIT), "gemini");
         try { ((ClipboardManager) getSystemService(CLIPBOARD_SERVICE)).setPrimaryClip(ClipData.newPlainText("Kira", prompt)); } catch (Exception ignored) { }
@@ -753,8 +756,12 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         text = text.replaceAll("\\[(reac|sticker):[^\\]]*\\]", "").trim();
         String fotoTag = null; Matcher fm = FOTO_TAG.matcher(text);
         if (fm.find()) { fotoTag = fm.group(1).trim(); text = (text.substring(0, fm.start()) + " " + text.substring(fm.end())).trim(); }
+        text = FOTO_TAG_ANY.matcher(text).replaceAll(" ").replaceAll("\\s{2,}", " ").trim();   // la etiqueta nunca se muestra
         String lastUserText = lastUser != null && lastUser.text != null ? lastUser.text : "";
+        // 1.5.2: manda la foto SOLO si el ÚLTIMO mensaje de él pide foto. La etiqueta del modelo o el respaldo no cuentan solos.
         boolean userAskedLast = !items.isEmpty() && items.get(items.size() - 1).role.equals("user");
+        boolean userWantsPhoto = userAskedLast && !lastUserText.isEmpty() && Img.wantsSee(lastUserText) && !Img.blocked(lastUserText);
+        if (fotoTag != null && !userWantsPhoto) { if (Cfg.TEST) android.util.Log.i("KiraFoto", "etiqueta ignorada: él no pidió foto"); fotoTag = null; }
         if (fotoTag == null && userAskedLast && !lastUserText.isEmpty() && Img.wantsSee(lastUserText)) {   // pidió ver algo y el modelo no puso la etiqueta
             String[] rq = Img.request(lastUserText); if (rq == null) rq = new String[]{"", "ella"};
             if (rq != null && !Img.blocked(lastUserText) && !Img.blocked(text)) { fotoTag = rq[0].isEmpty() ? "casual selfie looking at camera, playful smile" : rq[0]; if (rq[1].equals("otra")) fotoTag = "OBJ:" + fotoTag; }
