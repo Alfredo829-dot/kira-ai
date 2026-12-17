@@ -150,7 +150,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         topBar = Ui.row(this); topBar.setBackgroundColor(0xD9140E1C);   // 1.7 topBar.setPadding(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
         topBar.addView(icon(R.drawable.ic_back, v -> moveTaskToBack(true), "Atrás"), Ui.lp(Ui.dp(this, 46), Ui.dp(this, 56)));
         FrameLayout av = new FrameLayout(this);
-        ImageView face = new ImageView(this); face.setImageResource(R.drawable.kira_avatar); face.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        ImageView face = new ImageView(this); face.setImageResource(R.drawable.kira_avatar); faceIv = face; applyAvatar();   // 1.7.2 face.setScaleType(ImageView.ScaleType.CENTER_CROP);
         // 1.7: foto redonda con aro de "en línea"
         android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable(); ring.setShape(android.graphics.drawable.GradientDrawable.OVAL); ring.setColor(0xFF2A2234); ring.setStroke(Ui.dp(this, 2), 0xFF9B4DFF);
         av.setBackground(ring); int rp = Ui.dp(this, 4); av.setPadding(rp, rp, rp, rp);
@@ -419,6 +419,10 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         int v = prefs.raw().getInt("chat_ver", 0); if (v != chatVer) { chatVer = v; load(); }
         stage.setAnimate(prefs.flag("anim", true)); stage.setMood(Humano.eff(prefs)); stage.setRunning(true);
         applyName();   // 1.6
+        applyAvatar();   // 1.7.2
+        String lookNow = Look.hasBgVideo(this) ? "v" : Look.hasBgPhoto(this) ? "p" : "o";
+        if (lookSeen != null && !lookSeen.equals(lookNow)) stage.reloadBackground();
+        lookSeen = lookNow;
         refreshStatus();
         if (demo != null) demo.resume();
         receiveShared();
@@ -439,6 +443,13 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     };
     private void scheduleIdle() { h.removeCallbacks(idleTick); if (lastUserAt > 0 && !idlePinged) h.postDelayed(idleTick, 4 * 60_000L); }
 
+    private ImageView faceIv; private String lookSeen;
+    /** 1.7.2: foto de perfil elegida (o la original). */
+    private void applyAvatar() {
+        if (faceIv == null) return;
+        Bitmap b = Look.hasAvatar(this) ? Look.decode(Look.avatar(this), 384) : null;
+        if (b != null) faceIv.setImageBitmap(b); else faceIv.setImageResource(R.drawable.kira_avatar);
+    }
     private TextView nameTv, typingTv;
     /** 1.6: nombre personalizado en la barra y en "escribiendo…". */
     private void applyName() {

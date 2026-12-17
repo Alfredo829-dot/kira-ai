@@ -58,6 +58,16 @@ public class SettingsActivity extends Screen {
         // 1.6
         Button editK = Ui.button(this, "🎭 Editar a " + Persona.name(this) + " (nombre, personalidad, mujer/hombre)", 0xFF2E2440); body.addView(editK, Ui.lpm(this, -1, -2, 8));
         editK.setOnClickListener(v -> startActivity(new Intent(this, EditKiraActivity.class)));
+        // 1.7.2: fondo y foto de perfil
+        Button bgB = Ui.button(this, "🎬 Cambiar fondo (video o foto)", 0xFF2E2440); body.addView(bgB, Ui.lpm(this, -1, -2, 8));
+        bgB.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("🎬 Cambiar fondo").setItems(new String[]{"🎥 Video de mi galería (máx. 2 minutos)", "🖼️ Foto de mi galería"}, (d, w) -> pick(w == 0 ? "video/*" : "image/*", w == 0 ? RQ_BG_VIDEO : RQ_BG_PHOTO)).show());
+        Button bgO = Ui.button(this, "↩ Fondo original", 0xFF2E2440); body.addView(bgO, Ui.lpm(this, -1, -2, 8));
+        bgO.setOnClickListener(v -> { Look.resetBg(this); Toast.makeText(this, "Fondo original ✅", Toast.LENGTH_SHORT).show(); });
+        Button avB = Ui.button(this, "🖼️ Cambiar foto de perfil", 0xFF2E2440); body.addView(avB, Ui.lpm(this, -1, -2, 8));
+        avB.setOnClickListener(v -> pick("image/*", RQ_AVATAR));
+        Button avO = Ui.button(this, "↩ Foto original", 0xFF2E2440); body.addView(avO, Ui.lpm(this, -1, -2, 8));
+        avO.setOnClickListener(v -> { Look.resetAvatar(this); Toast.makeText(this, "Foto original ✅", Toast.LENGTH_SHORT).show(); });
+        note("El fondo puede ser un video (se repite en loop) o una foto. La foto de perfil se recorta en cuadrado y sale en la barra de arriba.");
         Button recK = Ui.button(this, "🧠 Lo que recuerdo de ti", 0xFF2E2440); body.addView(recK, Ui.lpm(this, -1, -2, 8));
         recK.setOnClickListener(v -> startActivity(new Intent(this, RecallActivity.class)));
         sw("🔥 +18 (plática libre entre adultos)", "adult", false, true);
@@ -273,5 +283,35 @@ public class SettingsActivity extends Screen {
             if (sb.length() == 0) sb.append("No hay llaves guardadas todavía (Kira usa Pollinations gratis mientras).");
             runOnUiThread(() -> { b.setEnabled(true); b.setText("🧪 Probar mis llaves"); new AlertDialog.Builder(this).setTitle("Resultado").setMessage(sb.toString().trim()).setPositiveButton("Ok", null).show(); });
         }).start();
+    }
+
+    // ================= 1.7.2: fondo y foto de perfil =================
+    static final int RQ_BG_VIDEO = 721, RQ_BG_PHOTO = 722, RQ_AVATAR = 723;
+    private void pick(String type, int rq) {
+        try { Intent in = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(type); startActivityForResult(in, rq); }
+        catch (Exception e) { Toast.makeText(this, "Este cel no deja abrir la galería", Toast.LENGTH_SHORT).show(); }
+    }
+    @Override protected void onActivityResult(int rq, int rc, Intent data) {
+        super.onActivityResult(rq, rc, data);
+        if (rc != RESULT_OK || data == null || data.getData() == null) return;
+        final Uri u = data.getData();
+        if (rq == RQ_BG_VIDEO) {
+            Toast.makeText(this, "Copiando video…", Toast.LENGTH_SHORT).show();
+            new Thread(() -> {
+                java.io.File tmp = new java.io.File(getCacheDir(), "bgpick.mp4"); String msg;
+                if (!Look.copy(this, u, tmp)) msg = "No se pudo leer ese video";
+                else {
+                    long d = Look.duration(tmp);
+                    if (d < 0) { tmp.delete(); msg = "Ese archivo no es un video que se pueda usar"; }
+                    else if (d > Look.MAX_MS) { tmp.delete(); msg = "El video dura más de 2 minutos. Escoge uno más corto."; }
+                    else { Look.bgPhoto(this).delete(); Look.bgVideo(this).delete(); msg = tmp.renameTo(Look.bgVideo(this)) ? "Fondo cambiado ✅" : "No se pudo guardar el video"; }
+                }
+                final String m = msg; runOnUiThread(() -> Toast.makeText(this, m, Toast.LENGTH_LONG).show());
+            }).start();
+        } else if (rq == RQ_BG_PHOTO) {
+            new Thread(() -> { boolean ok = Look.saveBgPhoto(this, u); runOnUiThread(() -> Toast.makeText(this, ok ? "Fondo cambiado ✅" : "No se pudo usar esa foto", Toast.LENGTH_LONG).show()); }).start();
+        } else if (rq == RQ_AVATAR) {
+            new Thread(() -> { boolean ok = Look.saveAvatar(this, u); runOnUiThread(() -> Toast.makeText(this, ok ? "Foto de perfil cambiada ✅" : "No se pudo usar esa imagen", Toast.LENGTH_LONG).show()); }).start();
+        }
     }
 }

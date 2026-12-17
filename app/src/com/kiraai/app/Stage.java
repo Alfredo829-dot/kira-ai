@@ -59,7 +59,7 @@ public class Stage extends FrameLayout implements TextureView.SurfaceTextureList
         super(c);
         setBackgroundColor(0xFF120A18);
         still = new ImageView(c); still.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        try (InputStream is = c.getAssets().open(STILL)) { Bitmap b = BitmapFactory.decodeStream(is); still.setImageBitmap(b); } catch (Exception ignored) { }
+        loadStill();   // 1.7.2
         addView(still, new LayoutParams(-1, -1));
         tv = new TextureView(c); tv.setSurfaceTextureListener(this); tv.setAlpha(0f); tv.setOpaque(false);
         addView(tv, new LayoutParams(-1, -1));
@@ -82,9 +82,11 @@ public class Stage extends FrameLayout implements TextureView.SurfaceTextureList
     private void startVideo() {
         if (!videoOk || !animate || !running || surface == null) return;
         if (mp != null) { if (prepared && !mp.isPlaying()) { mp.start(); tv.animate().alpha(1f).setDuration(250).start(); } return; }
-        try (AssetFileDescriptor afd = getContext().getAssets().openFd(VIDEO)) {
+        if (Look.hasBgPhoto(getContext())) { tv.setAlpha(0f); return; }   // 1.7.2: fondo de foto
+        try {
             mp = new MediaPlayer(); prepared = false;
-            mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength());
+            if (Look.hasBgVideo(getContext())) mp.setDataSource(Look.bgVideo(getContext()).getPath());   // 1.7.2
+            else { AssetFileDescriptor afd = getContext().getAssets().openFd(VIDEO); mp.setDataSource(afd.getFileDescriptor(), afd.getStartOffset(), afd.getLength()); afd.close(); }
             mp.setSurface(surface); mp.setLooping(true); mp.setVolume(0f, 0f);
             mp.setOnPreparedListener(p -> { prepared = true; vw = p.getVideoWidth(); vh = p.getVideoHeight(); fit(); if (running && animate) { p.start(); tv.animate().alpha(1f).setDuration(350).start(); } });
             mp.setOnErrorListener((p, what, extra) -> { videoOk = false; android.util.Log.w("KiraVideo", "error " + what + "/" + extra + " → foto fija"); stopVideo(); return true; });
@@ -112,6 +114,17 @@ public class Stage extends FrameLayout implements TextureView.SurfaceTextureList
     public void setRunning(boolean r) { running = r; if (r) startVideo(); else pauseVideo(); fx.invalidate(); }
     /** 1.7: pausa el video cuando la app no se ve (ahorra batería). */
     @Override protected void onWindowVisibilityChanged(int v) { super.onWindowVisibilityChanged(v); if (v != VISIBLE) pauseVideo(); else if (running) startVideo(); }
+    /** 1.7.2: vuelve a cargar el fondo (original, video o foto elegidos). */
+    public void reloadBackground() {
+        stopVideo(); videoOk = true; loadStill();
+        if (animate) startVideo();
+    }
+    private void loadStill() {
+        try {
+            if (Look.hasBgPhoto(getContext())) { Bitmap b = Look.decode(Look.bgPhoto(getContext()), 1920); if (b != null) { still.setImageBitmap(b); return; } }
+            try (InputStream is = getContext().getAssets().open(STILL)) { still.setImageBitmap(BitmapFactory.decodeStream(is)); }
+        } catch (Exception ignored) { }
+    }
     public void release() { stopVideo(); }
     /** Lluvia de emojis (reacciones, besos, abrazos…). */
     public void burst(String emoji, int n) { fx.burst(emoji, n); }
