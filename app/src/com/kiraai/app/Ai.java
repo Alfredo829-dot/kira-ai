@@ -154,11 +154,14 @@ public final class Ai {
         /** Si devuelve motivo, la respuesta se descarta y se pide al siguiente proveedor/modelo (voz de bot, "no tengo cuerpo"...). */
         public Check check; public int rejects; public String lastRejected;
         /** Para el modelo del cel: prompt corto y estable, pistas por respuesta y texto en vivo. */
+        public boolean hotLive; public Context ctx;   // 1.6
         public String localSys, localHints; public Llm.Stream stream; public int localMax = 110;
     }
     static boolean reject(Opts o, String t) {
         if (o.check == null || o.json || o.rejects >= 5) return false;
-        String why = o.check.bad(t); if (why == null) return false;
+        String why = o.check.bad(t);
+        if (why == null && o.adult && o.hotLive && Hot.cheesy(o.ctx, t)) why = "cursi en +18";   // 1.6: reintenta con otro modelo/proveedor
+        if (why == null) return false;
         o.rejects++; o.lastRejected = t; return true;
     }
     static boolean online(Context ctx) {

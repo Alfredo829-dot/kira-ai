@@ -55,9 +55,15 @@ public class SettingsActivity extends Screen {
 
         // ---------- Kira ----------
         body.addView(Ui.title(this, "😈 Personalidad"));
+        // 1.6
+        Button editK = Ui.button(this, "🎭 Editar a " + Persona.name(this) + " (nombre, personalidad, mujer/hombre)", 0xFF2E2440); body.addView(editK, Ui.lpm(this, -1, -2, 8));
+        editK.setOnClickListener(v -> startActivity(new Intent(this, EditKiraActivity.class)));
+        Button recK = Ui.button(this, "🧠 Lo que recuerdo de ti", 0xFF2E2440); body.addView(recK, Ui.lpm(this, -1, -2, 8));
+        recK.setOnClickListener(v -> startActivity(new Intent(this, RecallActivity.class)));
         sw("🔥 +18 (plática libre entre adultos)", "adult", false, true);
         note("Kira siempre es adulta de 23. Nada con menores, nada sin consentimiento, nada con personas reales. Si sale algo de menores, el +18 se apaga solo.");
         sw("🌶 Modo intenso (dentro del +18: más directa y toma la iniciativa)", "intense", false, false);
+        note("En +18, de caliente para arriba, habla sucio y directo, nada cursi. Si una IA contesta cursi o se niega, se reintenta con otra. Si escribes «para», se corta lo sexual.");   // 1.6
         TextView il = Ui.text(this, "", 15, Color.WHITE); body.addView(il, Ui.lpm(this, -1, -2, 8));
         SeekBar inten = new SeekBar(this); inten.setMax(9);
         JSONObject lim = Brain.limits(this); inten.setProgress(lim.optInt("intensity", 6) - 1);

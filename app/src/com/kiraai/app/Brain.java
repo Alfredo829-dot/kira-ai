@@ -253,7 +253,7 @@ public final class Brain {
         JSONArray no = l.optJSONArray("no"), likes = l.optJSONArray("likes");
         String sNo = join(no), sLike = join(likes);
         String s = "";
-        if (adult) s += "\nIntensidad que él quiere: " + l.optInt("intensity", 6) + "/10 (1 = tranqui y romántica, 10 = sin frenos dentro de las reglas duras).";
+        if (adult) s += "\nIntensidad que él quiere: " + l.optInt("intensity", 6) + "/10 (1 = tranqui y coqueta, 10 = sin frenos dentro de las reglas duras).";
         if (!sNo.isEmpty()) s += "\nCosas que NO le gustan (respétalas siempre): " + sNo + ".";
         if (!sLike.isEmpty()) s += "\nCosas que le encantan: " + sLike + ".";
         return s;
@@ -379,9 +379,10 @@ public final class Brain {
         s.append(limitsText(ctx, adult));
         List<String> am = autoMemories(ctx); for (int i = Math.max(0, am.size() - 3); i < am.size(); i++) s.append("\nSabes que él: ").append(am.get(i));
         String custom = p.str("persona_extra", "").trim(); if (!custom.isEmpty()) s.append("\nExtra tuyo: ").append(custom);
+        s.append(Recall.promptText(ctx)); s.append(Hot.block(ctx)); s.append(Persona.block(ctx));   // 1.6
         // ejemplos como turnos reales del chat (a los modelos chicos les sirve más que verlos en el sistema)
         s.append("\n@@SHOTS@@\n").append(LOCAL_SHOTS).append(sp.shots.replace("\n\n", "\n"));
-        return s.toString();
+        return Persona.apply(ctx, s.toString());
     }
 
     /** Arma el prompt de sistema completo. */
@@ -402,7 +403,10 @@ public final class Brain {
         s.append(profileText(ctx));
         s.append(Memories.promptText(ctx));
         s.append(autoMemText(ctx));
+        s.append(Recall.promptText(ctx));                                   // 1.6
+        s.append(Hot.block(ctx));                                           // 1.6
+        s.append(Persona.block(ctx));                                       // 1.6
         if (extraCtx != null) s.append(extraCtx);
-        return s.toString();
+        return Persona.apply(ctx, s.toString());
     }
 }

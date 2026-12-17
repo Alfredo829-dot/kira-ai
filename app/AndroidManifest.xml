@@ -27,6 +27,8 @@
         <provider android:name="com.kiraai.app.ChatIO$ShareProvider" android:authorities="com.kiraai.app.share" android:exported="false" android:grantUriPermissions="true" />
         <activity android:name=".SettingsActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".MemoriesActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".EditKiraActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".RecallActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
     </application>
     <queries><package android:name="com.google.android.apps.bard" /></queries>
 </manifest>

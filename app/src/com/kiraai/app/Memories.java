@@ -13,8 +13,10 @@ public final class Memories {
     public static final class Mem { public String id, content; public long t; }
     private static final Pattern CMD = Pattern.compile("^\\s*kira[,\\s]+recuerda\\s*(?:que|:)?\\s*:?\\s*(.{3,1000})$", Pattern.CASE_INSENSITIVE | Pattern.DOTALL | Pattern.UNICODE_CASE);
 
-    public static String parseCommand(String text) {
-        if (text == null) return null; Matcher m = CMD.matcher(text.trim());
+    public static String parseCommand(Context c, String text) {
+        if (text == null) return null; String t = text.trim(); String nm = Persona.name(c);
+        if (!nm.equals("Kira")) t = t.replaceFirst("(?iu)^\\s*" + Pattern.quote(nm) + "\\b", "Kira");
+        Matcher m = CMD.matcher(t);
         return m.find() ? m.group(1).trim() : null;
     }
     public static List<Mem> list(Context c) {

@@ -159,7 +159,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         topBar.addView(av, avp);
         av.setOnClickListener(v -> pickMood());
         LinearLayout names = Ui.col(this);
-        TextView name = Ui.text(this, Cfg.DEMO ? "Kira 💜 (demo)" : "Kira 😈💜", 19, Color.WHITE); name.setTypeface(Typeface.DEFAULT_BOLD); name.setSingleLine();
+        TextView name = Ui.text(this, Cfg.DEMO ? "Kira 💜 (demo)" : "Kira 😈💜", 19, Color.WHITE); nameTv = name;   /* 1.6 */ name.setTypeface(Typeface.DEFAULT_BOLD); name.setSingleLine();
         status = Ui.text(this, "en línea", 14, 0xFFB8B4BE); status.setSingleLine();
         names.addView(name); names.addView(status);
         names.setOnClickListener(v -> pickMood());
@@ -184,7 +184,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         typingRow = Ui.row(this); typingRow.setBackground(Ui.round(0xCC2A2630, Ui.dp(this, 16)));
         typingRow.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
         Stage.Dots dots = new Stage.Dots(this); typingRow.addView(dots, Ui.lp(Ui.dp(this, 34), Ui.dp(this, 20)));
-        typingRow.addView(Ui.text(this, " Kira está escribiendo…", 14, 0xFFE8E2EE));
+        TextView tyTx = Ui.text(this, " Kira está escribiendo…", 14, 0xFFE8E2EE); typingTv = tyTx; typingRow.addView(tyTx);   // 1.6
         LinearLayout.LayoutParams tp = Ui.lp(-2, -2); tp.leftMargin = Ui.dp(this, 10); tp.bottomMargin = Ui.dp(this, 6);
         content.addView(typingRow, tp); typingRow.setVisibility(View.GONE);
 
@@ -381,6 +381,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         super.onResume(); resumed = true; live = this;
         int v = prefs.raw().getInt("chat_ver", 0); if (v != chatVer) { chatVer = v; load(); }
         stage.setAnimate(prefs.flag("anim", true)); stage.setMood(Humano.eff(prefs)); stage.setRunning(true);
+        applyName();   // 1.6
         refreshStatus();
         if (demo != null) demo.resume();
         receiveShared();
@@ -401,6 +402,13 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     };
     private void scheduleIdle() { h.removeCallbacks(idleTick); if (lastUserAt > 0 && !idlePinged) h.postDelayed(idleTick, 4 * 60_000L); }
 
+    private TextView nameTv, typingTv;
+    /** 1.6: nombre personalizado en la barra y en "escribiendo…". */
+    private void applyName() {
+        String n = Persona.name(this);
+        if (nameTv != null && !Cfg.DEMO) nameTv.setText(n + " 😈💜");
+        if (typingTv != null) typingTv.setText(" " + n + " está escribiendo…");
+    }
     private void refreshStatus() {
         if (busy) { status.setText("escribiendo..."); return; }
         String em = Humano.eff(prefs); String[] m = Brain.mood(em);
@@ -749,7 +757,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         add("user", text, null);
         lastUserAt = System.currentTimeMillis(); idlePinged = false; h.removeCallbacks(idleTick);
         // ---- comandos locales ----
-        String mem = Memories.parseCommand(text); String note = "";
+        String mem = Memories.parseCommand(this, text); String note = "";
         if (mem != null) { Memories.add(this, mem); note = "\n(Acabas de guardar este recuerdo en el cel: \"" + mem + "\". Confírmaselo natural y corto.)"; stage.burst("💜", 6); }
         // ---- fotos ----
         String[] pr = Img.request(text);
@@ -760,6 +768,10 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             photo(pr[0], pr[1].equals("ella")); scheduleIdle(); return;
         }
         String phys = Brain.physical(text); if (phys != null) stage.burst(phys, 9);
+        // 1.6: «para» corta lo sexual; vuelve solo si él lo sube de tono otra vez
+        if (Hot.isStop(text)) prefs.put("hot_stop", true);
+        else if (prefs.flag("hot_stop", false) && (Ai.SEXY.matcher(text).find() || "caliente".equals(Brain.detectTone(text)))) prefs.put("hot_stop", false);
+        Recall.bump(this);
         tone = Brain.detectTone(text);
         if (prefs.mood().equals("auto")) { Humano.autoMood(prefs, text, prefs.adult()); stage.setMood(Humano.eff(prefs)); refreshStatus(); }
         Brain.updateProfile(this, text); Brain.autoMemory(this, text); Brain.learnLimits(this, text);
@@ -801,7 +813,8 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             if (!am.isEmpty() && rnd.nextInt(5) == 0) { String cb = "\n(Si viene al caso, retoma esto que él te contó antes, como amiga que se acuerda: " + am.get(rnd.nextInt(am.size())) + ")"; extra.append(cb); }
         }
         lh.append(Brain.toneText(tone, prefs.adult()));
-        final String sysBase = Brain.system(this, null, tone);
+        int luS = lastUserIndex(); String lastU = luS >= 0 && items.get(luS).text != null ? items.get(luS).text : "";
+        final String sysBase = Brain.system(this, null, tone) + Shots.block(this, lastU, mood, false);   // 1.6: 3 a 5 ejemplos de estilo
         final List<Ai.Msg> msgs = new ArrayList<>();
         int from = Math.max(0, items.size() - 24);
         for (int i = from; i < items.size(); i++) { Item it = items.get(i); if (it.role.equals("system")) continue;
@@ -813,7 +826,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         // fusiona turnos seguidos del mismo rol (algunos proveedores lo exigen)
         for (int i = msgs.size() - 1; i > 0; i--) if (msgs.get(i).role.equals(msgs.get(i - 1).role)) { msgs.set(i - 1, new Ai.Msg(msgs.get(i).role, msgs.get(i - 1).text + "\n" + msgs.get(i).text)); msgs.remove(i); }
         final Ai.Opts o = new Ai.Opts(); o.adult = prefs.adult(); o.temp = sp.temp; o.max = sp.maxTok + (prefs.intense() ? 120 : 0);
-        o.check = botQ ? Humano::badBotQ : Humano::bad; o.localSys = Brain.systemLocal(this); o.stream = txt -> h.post(() -> liveUpdate(txt));
+        o.check = botQ ? Humano::badBotQ : Humano::bad; o.ctx = getApplicationContext(); o.hotLive = prefs.adult() && !prefs.flag("hot_stop", false);   /* 1.6 */ o.localSys = Brain.systemLocal(this); o.stream = txt -> h.post(() -> liveUpdate(txt));
         final String ex = extra.toString(); final String lhs = lh.toString();
         final Item lastUser = lastUserIndex() >= 0 ? items.get(lastUserIndex()) : null;
         setBusy(true);
@@ -828,11 +841,13 @@ public class MainActivity extends Activity implements DemoLock.Listener {
                 lhAll += found.isEmpty() ? "\n(No pudiste buscar en internet: dilo natural y da lo que sepas sin inventar datos.)" : "\nBuscaste \"" + research + "\". Datos (no inventes fuera de esto): " + (found.length() > 900 ? found.substring(0, 900) : found) + "\nCuéntalo corto: " + sp.research;
             }
             o.localHints = lhAll;
+            o.localSys = Brain.systemLocal(this) + "\\n" + Shots.block(this, lastU, mood, true).replaceAll("(?m)^• ", "");   // 1.6
             Ai.Result r = null; String err = null;
             try { r = Ai.complete(this, sysBase + exAll, msgs, o); }
             catch (Ai.ProvErr e) { err = e.getMessage(); }
             final Ai.Result fr = r; final String fe = err; final String src = srcs.isEmpty() ? null : host(srcs);
             long wait = Math.max(0, 500 - (System.currentTimeMillis() - started));
+            if (fr != null && !Cfg.DEMO) { final android.content.Context app = getApplicationContext(); new Thread(() -> Recall.maybeUpdate(app, false)).start(); }   // 1.6
             h.postDelayed(() -> {
                 if (locked()) { clearLive(); setBusy(false); return; }
                 if (fr == null) {
@@ -892,6 +907,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             text = kb.toString().trim();
         }
         text = Humano.polish(text, mood, curKeepQ, curCapMul);
+        text = Persona.reply(this, text);   // 1.6: masculino si es hombre
         if (reac == null && rnd.nextInt(9) == 0) reac = Humano.spec(mood).reac;
         if (text.isEmpty() && fotoTag == null) text = "jaja";
         if (lastUser != null && reac == null && !tone.equals("neutral") && rnd.nextInt(4) == 0) reac = tone.equals("caliente") ? "🔥" : tone.equals("tierno") ? "❤️" : tone.equals("jugueton") ? "😂" : null;
