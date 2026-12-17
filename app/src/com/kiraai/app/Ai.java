@@ -124,6 +124,7 @@ public final class Ai {
         }
         return null;
     }
+    static synchronized boolean cooling(String k, long now) { Long u = cooldown.get(k); return u != null && u > now; }
     static synchronized void cool(String k) { cooldown.put(k, System.currentTimeMillis() + 60_000); }
     public static synchronized int coolingCount(List<String> keys) {
         int n = 0; long now = System.currentTimeMillis();
@@ -366,6 +367,46 @@ public final class Ai {
         boolean net = online(ctx), offErr = false;
         if (!net) errs.add("sin internet");
         String sysCur = sys;
+        // 1.8.1: cada respuesta empieza por la siguiente llave/proveedor (round-robin persistente); 8 s por intento; las que dieron 429 descansan 60 s
+        if (net && !o.json) {
+            List<String[]> slots = new ArrayList<>();
+            for (String[] pv : OPENAI_PROVS) for (String k : p.keys(pv[0])) slots.add(new String[]{pv[0], k});
+            for (String k : p.geminiKeys()) slots.add(new String[]{"gemini", k});
+            if (!slots.isEmpty()) {
+                int start = Math.floorMod(p.raw().getInt("rr_slot", 0), slots.size());
+                p.raw().edit().putInt("rr_slot", (start + 1) % slots.size()).apply();
+                int oldT = o.timeout; o.timeout = o.smart ? 20000 : 8000;
+                boolean skippedCooling = false;
+                try {
+                    for (int pass = 0; pass < 2; pass++) {
+                        for (int i = 0; i < slots.size(); i++) {
+                            String[] sl = slots.get((start + i) % slots.size());
+                            boolean cooling; synchronized (Ai.class) { Long u = cooldown.get(sl[1]); cooling = u != null && u > System.currentTimeMillis(); }
+                            if (pass == 0 && cooling) { skippedCooling = true; continue; }
+                            if (pass == 1 && !cooling) continue;   // segunda vuelta: solo las que descansaban, si ninguna otra sirvió
+                            if (pass == 1 && !skippedCooling) break;
+                            String prov = sl[0];
+                            List<String> models = new ArrayList<>();
+                            if (prov.equals("gemini")) { for (String m : GEM_PREF) models.add(m); if (o.smart) { models.remove("gemini-3.8-flash"); models.add(0, "gemini-3.8-flash"); } }
+                            else { for (String m : models(prov, o.adult)) models.add(m); if (o.smart && prov.equals("groq")) { models.remove("openai/gpt-oss-120b"); models.add(0, "openai/gpt-oss-120b"); } }
+                            for (int mi = 0; mi < models.size() && mi < 3; mi++) {
+                                String model = models.get(mi);
+                                try {
+                                    String t = clean(call(prov, sl[1], model, sysCur, msgs, o));
+                                    if ((!o.adult ? false : isRefusal(t)) && o.adult || reject(o, t)) { last = new ProvErr(prov, 200, "se negó"); last.refusal = true; break; }
+                                    Result r = new Result(); r.text = t; r.via = provName(prov) + " · " + model; r.errs.addAll(errs); return r;
+                                } catch (ProvErr e) {
+                                    last = e; errs.add(errText(e));
+                                    if (e.status == 429 || e.status == 401 || e.status == 403 || e.status == 402) { cool(sl[1]); break; }
+                                    if (e.status == 0) break;   // timeout o red: siguiente llave
+                                } catch (Exception e) { errs.add(prov + ": " + e.getClass().getSimpleName()); break; }
+                            }
+                        }
+                    }
+                } finally { o.timeout = oldT; }
+                if (o.lastRejected != null && sysCur == sys) sysCur = sys + "\nCORRECCIÓN: ya te salió una respuesta con voz de bot/asistente, de superioridad o negando tener cuerpo. Eres Kira, una mujer real con cuerpo, de tú a tú; contesta como ella, sin pregunta al final.";
+            }
+        }
         if (net) for (String[] pv : OPENAI_PROVS) {
             List<String> keys = p.keys(pv[0]); if (keys.isEmpty()) continue;
             try { Result r = viaOpenAI(ctx, pv[0], keys, sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) { offErr = true; break; } }

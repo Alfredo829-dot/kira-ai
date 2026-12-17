@@ -60,7 +60,10 @@ final class VisionRace {
     }
 
     static List<String> order(List<String> keys, String last) {
-        List<String> l = new ArrayList<>(keys);
+        List<String> l = new ArrayList<>(); List<String> cold = new ArrayList<>();   // 1.8.1: las que dieron 429 hace <60 s van al final
+        long now = System.currentTimeMillis();
+        for (String k : keys) { if (Ai.cooling(k, now)) cold.add(k); else l.add(k); }
+        l.addAll(cold);
         if (last != null && l.remove(last)) l.add(0, last);
         return l;
     }
