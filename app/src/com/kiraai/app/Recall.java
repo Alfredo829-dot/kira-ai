@@ -37,7 +37,7 @@ final class Recall {
                 ctx.append(r.equals("user") ? "Él: " : me + ": ").append(x).append("\n");
             }
         } catch (Exception ignored) { }
-        ctx.append("\n\nReescribe la memoria de ").append(me).append(" sobre él en máximo 12 viñetas cortas (máx. 1200 caracteres), agrupadas con estas etiquetas si hay algo: «Datos:» (lo que él cuenta de sí), «Momentos:» (momentos que pasaron juntos), «Chistes internos:», «Le gusta:». Conserva lo importante de la memoria actual y agrega lo nuevo; quita lo repetido. No inventes. Primera persona de ").append(me).append(" (\"me dijo que…\"). Nada de menores. Solo las viñetas.");
+        ctx.append("\n\nReescribe la memoria de ").append(me).append(" sobre él en máximo 12 viñetas cortas (máx. 1200 caracteres), agrupadas con estas etiquetas si hay algo: «Datos:» (lo que él cuenta de sí), «Momentos:» (momentos que pasaron juntos), «Chistes internos:», «Le gusta:». Conserva lo importante de la memoria actual y agrega lo nuevo; quita lo repetido. No guardes cómo se ve ella ni su ropa, pelo u ojos (su apariencia sale de su foto de perfil). No inventes. Primera persona de ").append(me).append(" (\"me dijo que…\"). Nada de menores. Solo las viñetas.");
         List<Ai.Msg> m = new ArrayList<>(); m.add(new Ai.Msg("user", ctx.toString()));
         Ai.Opts o = new Ai.Opts(); o.max = 500; o.timeout = 30000;
         try {

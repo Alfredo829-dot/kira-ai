@@ -22,16 +22,28 @@ final class ChatVision {
     static String note(MainActivity.Item it) { return isUserImg(it) ? it.via.substring(TAG.length()) : ""; }
     static void setNote(MainActivity.Item it, String n) { it.via = TAG + (n == null ? "" : n.replace("\n", " ").trim()); }
 
-    /** Guarda la imagen comprimida (~1024 px) en filesDir/img y devuelve la llave, o null. */
+    /** v1.7.4: guarda la imagen una sola vez, ~768 px lado largo, JPEG 70, en filesDir/img (la misma sirve de miniatura). Llamar en hilo de fondo. */
     static String save(Context c, android.net.Uri u) {
-        try (java.io.InputStream in = c.getContentResolver().openInputStream(u)) {
-            Bitmap b = android.graphics.BitmapFactory.decodeStream(in); if (b == null) return null;
+        try {
+            byte[] data;
+            try (java.io.InputStream in = c.getContentResolver().openInputStream(u)) { ByteArrayOutputStream bo = new ByteArrayOutputStream(); byte[] buf = new byte[16384]; int n; while ((n = in.read(buf)) > 0) bo.write(buf, 0, n); data = bo.toByteArray(); }
+            android.graphics.BitmapFactory.Options bo2 = new android.graphics.BitmapFactory.Options(); bo2.inJustDecodeBounds = true;
+            android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, bo2);
+            int mx0 = Math.max(bo2.outWidth, bo2.outHeight), ss = 1;
+            while (mx0 / (ss * 2) >= 768) ss *= 2;
+            android.graphics.BitmapFactory.Options op = new android.graphics.BitmapFactory.Options(); op.inSampleSize = ss;
+            Bitmap b = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length, op); if (b == null) return null;
+            try {   // respeta la orientación EXIF
+                int ori = new android.media.ExifInterface(new java.io.ByteArrayInputStream(data)).getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION, 1);
+                int deg = ori == 6 ? 90 : ori == 3 ? 180 : ori == 8 ? 270 : 0;
+                if (deg != 0) { android.graphics.Matrix mt = new android.graphics.Matrix(); mt.postRotate(deg); b = Bitmap.createBitmap(b, 0, 0, b.getWidth(), b.getHeight(), mt, true); }
+            } catch (Throwable ignored) { }
             int mx = Math.max(b.getWidth(), b.getHeight());
-            if (mx > 1024) { float k = 1024f / mx; b = Bitmap.createScaledBitmap(b, Math.round(b.getWidth() * k), Math.round(b.getHeight() * k), true); }
+            if (mx > 768) { float k = 768f / mx; b = Bitmap.createScaledBitmap(b, Math.max(1, Math.round(b.getWidth() * k)), Math.max(1, Math.round(b.getHeight() * k)), true); }
             String key = "u" + System.currentTimeMillis();
-            try (FileOutputStream o = new FileOutputStream(Img.file(c, key))) { b.compress(Bitmap.CompressFormat.JPEG, 86, o); }
+            try (FileOutputStream o = new FileOutputStream(Img.file(c, key))) { b.compress(Bitmap.CompressFormat.JPEG, 70, o); }
             return key;
-        } catch (Exception e) { return null; }
+        } catch (Throwable e) { return null; }
     }
     static String b64(Context c, String key) {
         try { File f = Img.file(c, key); byte[] all = java.nio.file.Files.readAllBytes(f.toPath()); return Base64.encodeToString(all, Base64.NO_WRAP); }
@@ -47,24 +59,17 @@ final class ChatVision {
         String ask = "Él te mandó esta imagen" + (caption == null || caption.isEmpty() ? "." : " y escribió: \"" + caption + "\"")
             + " Mírala y contesta como tú, sobre lo que se ve, con tu personalidad. Al final, en un renglón aparte, escribe NOTA: y una descripción muy corta (máx. 12 palabras) de lo que hay en la imagen, para acordarte después."
             + " Si en la imagen parece salir una persona menor de edad, empieza tu respuesta con MENORENIMAGEN y no hagas ningún comentario sexual ni coqueto.";
-        Prefs p = new Prefs(c);
-        List<String> gk = p.geminiKeys(); String vk = p.secret(Voz.KEY_NAME); if (!vk.isEmpty() && !gk.contains(vk)) gk.add(vk);
-        String raw = null;
-        for (int i = 0; i < gk.size() && raw == null; i++) {
-            String k = Ai.nextKey("gemini", gk); if (k == null) break;
-            for (String m : Ai.GEM_PREF) {
-                try { raw = gemini(k, m, sys, history, ask, img); if (raw != null) break; }
-                catch (Ai.ProvErr e) { if (e.status == 429 || e.status == 401 || e.status == 403) { Ai.cool(k); break; } }
-                catch (Exception ignored) { }
-            }
-        }
-        List<String> qk = p.groqKeys();
-        for (int i = 0; i < qk.size() && raw == null; i++) {
-            String k = Ai.nextKey("groq", qk); if (k == null) break;
-            try { raw = groq(k, sys, history, ask, img); }
-            catch (Ai.ProvErr e) { if (e.status == 429 || e.status == 401 || e.status == 403) Ai.cool(k); }
-            catch (Exception ignored) { }
-        }
+        final String fsys = sys; final List<Ai.Msg> fh = history;
+        final String fask = ask, fimg = img;
+        String raw = VisionRace.run(c, withThink -> {   // 1.7.4: Gemini y Groq en paralelo
+            JSONArray contents = gemHistory(fh);
+            contents.put(new JSONObject().put("role", "user").put("parts", new JSONArray().put(new JSONObject().put("text", fask))
+                .put(new JSONObject().put("inlineData", new JSONObject().put("mimeType", "image/jpeg").put("data", fimg)))));
+            JSONObject body = new JSONObject().put("systemInstruction", new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", fsys))))
+                .put("contents", contents).put("generationConfig", new JSONObject().put("temperature", 0.9).put("maxOutputTokens", 1200));
+            VisionRace.think(body, withThink);
+            return body.toString();
+        }, qb(sys, history, ask, img));
         if (raw == null) { out.fail = true; return out; }
         raw = Ai.clean(raw);
         String note = "";
@@ -108,4 +113,15 @@ final class ChatVision {
         String t = new JSONObject(r).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "");
         return t.trim().isEmpty() ? null : t;
     }
+    static String groqBody(String sys, List<Ai.Msg> hist, String ask, String img) throws Exception {
+        JSONArray msgs = new JSONArray().put(new JSONObject().put("role", "system").put("content", sys));
+        for (Ai.Msg m : hist) msgs.put(new JSONObject().put("role", m.role.equals("assistant") ? "assistant" : "user").put("content", m.text == null ? "" : m.text));
+        msgs.put(new JSONObject().put("role", "user").put("content", new JSONArray().put(new JSONObject().put("type", "text").put("text", ask))
+            .put(new JSONObject().put("type", "image_url").put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + img)))));
+        return new JSONObject().put("model", "meta-llama/llama-4-scout-17b-16e-instruct").put("messages", msgs).put("temperature", 0.9).put("max_completion_tokens", 1200).toString();
+    }
+    static String qb(String sys, List<Ai.Msg> hist, String ask, String img) {
+        try { return groqBody(sys, hist, ask, img); } catch (Exception e) { return null; }
+    }
+
 }

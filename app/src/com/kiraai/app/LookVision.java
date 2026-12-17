@@ -25,7 +25,7 @@ final class LookVision {
 
     static String b64(Context c) {
         Bitmap b = Look.decode(Look.avatar(c), 768); if (b == null) return null;
-        ByteArrayOutputStream bo = new ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, 88, bo);
+        ByteArrayOutputStream bo = new ByteArrayOutputStream(); b.compress(Bitmap.CompressFormat.JPEG, 70, bo);   // 1.7.4
         return Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP);
     }
 
@@ -33,25 +33,22 @@ final class LookVision {
     static String analyze(Context c) {
         if (!Look.hasAvatar(c)) return null;
         String img = b64(c); if (img == null) return null;
-        Prefs p = new Prefs(c);
-        List<String> gk = p.geminiKeys();
-        String vk = p.secret(Voz.KEY_NAME); if (!vk.isEmpty() && !gk.contains(vk)) gk.add(vk);
-        for (int i = 0; i < gk.size(); i++) {
-            String k = Ai.nextKey("gemini", gk); if (k == null) break;
-            for (String m : Ai.GEM_PREF) {
-                try { String t = gemini(k, m, img); if (t != null) return check(t); }
-                catch (Ai.ProvErr e) { if (e.status == 429 || e.status == 401 || e.status == 403) { Ai.cool(k); break; } }
-                catch (Exception ignored) { }
-            }
-        }
-        List<String> qk = p.groqKeys();
-        for (int i = 0; i < qk.size(); i++) {
-            String k = Ai.nextKey("groq", qk); if (k == null) break;
-            try { String t = groq(k, img); if (t != null) return check(t); }
-            catch (Ai.ProvErr e) { if (e.status == 429 || e.status == 401 || e.status == 403) Ai.cool(k); }
-            catch (Exception ignored) { }
-        }
-        return null;
+        final String fimg = img;
+        String t = VisionRace.run(c, withThink -> {   // 1.7.4: Gemini y Groq en paralelo
+            JSONArray parts = new JSONArray().put(new JSONObject().put("text", PROMPT))
+                .put(new JSONObject().put("inlineData", new JSONObject().put("mimeType", "image/jpeg").put("data", fimg)));
+            JSONObject body = new JSONObject().put("contents", new JSONArray().put(new JSONObject().put("role", "user").put("parts", parts)))
+                .put("generationConfig", new JSONObject().put("temperature", 0.4).put("maxOutputTokens", 400));
+            VisionRace.think(body, withThink);
+            return body.toString();
+        }, qb(img));
+        return t == null ? null : check(t);
+    }
+    static String groqBody(String img) throws Exception {
+        JSONArray content = new JSONArray().put(new JSONObject().put("type", "text").put("text", PROMPT))
+            .put(new JSONObject().put("type", "image_url").put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + img)));
+        return new JSONObject().put("model", "meta-llama/llama-4-scout-17b-16e-instruct")
+            .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", content))).put("temperature", 0.4).put("max_completion_tokens", 400).toString();
     }
     static String check(String t) {
         t = t.replaceAll("(?s)<think>.*?</think>", "").replaceAll("^[\"“\\s]+|[\"”\\s]+$", "").trim();
@@ -91,4 +88,45 @@ final class LookVision {
 
     /** Descripción en inglés para los prompts de fotos generadas (traducción simple no; se usa tal cual, los generadores aceptan español mezclado). */
     static String forPhoto(Context c) { return desc(c); }
+    static String qb(String img) {
+        try { return groqBody(img); } catch (Exception e) { return null; }
+    }
+
+
+    /** 1.7.4: motivo del último fallo del análisis. */
+    static String lastError() { return VisionRace.lastError; }
+
+    static final String LOOK_VIA = "look";
+    /** Aviso que se mete al historial del chat (se muestra como mensaje de sistema y se le manda al modelo). */
+    static void noteChange(Context c, String text) {
+        try {
+            Prefs p = new Prefs(c);
+            org.json.JSONArray a = new org.json.JSONArray(p.raw().getString("chat", "[]"));
+            a.put(new org.json.JSONObject().put("r", "system").put("x", text).put("v", LOOK_VIA).put("t", System.currentTimeMillis()));
+            p.raw().edit().putString("chat", a.toString()).putInt("chat_ver", p.raw().getInt("chat_ver", 0) + 1).commit();
+        } catch (Exception ignored) { }
+    }
+    static boolean isLookNote(MainActivity.Item it) { return it != null && "system".equals(it.role) && LOOK_VIA.equals(it.via); }
+
+    static final java.util.regex.Pattern APPEAR = java.util.regex.Pattern.compile("(?i)(mechones|cabello|pelo |mi pelo|fleco|coleta|ojos morad|tatuaj|choker|guantes|arnés|top negro|short negro|rayitas|look|apariencia|me veo|se ve|foto de perfil|vestid|ropa)");
+    /** Quita de un texto las líneas o frases que describen su apariencia (para que no contradigan el look nuevo). */
+    static String stripLook(String t) {
+        if (t == null || t.isEmpty()) return t;
+        StringBuilder o = new StringBuilder();
+        for (String line : t.split("\n", -1)) {
+            if (!APPEAR.matcher(line).find()) { o.append(line).append("\n"); continue; }
+            StringBuilder keep = new StringBuilder();
+            for (String sent : line.split("(?<=[.!?])\\s+")) if (!APPEAR.matcher(sent).find()) keep.append(sent).append(" ");
+            String k = keep.toString().trim();
+            if (!k.isEmpty() && !k.matches("^[•\\-*\\s]*(\\p{L}+:)?$")) o.append(k).append("\n");
+        }
+        String r = o.toString();
+        return r.endsWith("\n") ? r.substring(0, r.length() - 1) : r;
+    }
+    /** Al cambiar de look: limpia la apariencia vieja de la memoria "Lo que recuerdo de ti". */
+    static void cleanMemory(Context c) {
+        try { String m = Recall.get(c); if (m == null || m.isEmpty()) return; String n = stripLook(m); if (!n.equals(m)) Recall.set(c, n); } catch (Throwable ignored) { }
+    }
+    /** true si hay look nuevo activo. */
+    static boolean active(Context c) { return !desc(c).isEmpty() && Look.hasAvatar(c); }
 }

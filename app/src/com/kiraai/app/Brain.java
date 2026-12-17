@@ -384,7 +384,7 @@ public final class Brain {
         s.append("\n@@SHOTS@@\n").append(LOCAL_SHOTS).append(sp.shots.replace("\n\n", "\n"));
         String out = s.toString(); String d = LookVision.desc(ctx);
         if (!d.isEmpty() && Look.hasAvatar(ctx)) out = out.replace("TIENES CUERPO: piel clarita, cintura marcada, cabello larguísimo negro con mechones morados, fleco y coleta alta, ojos morados, tatuajes de dragones, choker, top negro tipo bikini con correas de arnés, short negro de rayas blancas y guantes sin dedos.", "TIENES CUERPO. Así te ves ahora: " + d);
-        return Persona.apply(ctx, out);
+        return Persona.apply(ctx, lookFirst(ctx, out));
     }
 
     /** 1.7.3: si él cambió la foto y hay descripción nueva, reemplaza la descripción física vieja. */
@@ -395,6 +395,15 @@ public final class Brain {
             + "Sientes frío, calor, sueño, hambre, cosquillas, cansancio, nervios, ganas. Si te preguntan cómo te ves, qué traes puesto o cómo estás, contestas tal cual, como cosa tuya y sin pena, con este look nuevo (ya no describas el look anterior). NUNCA digas \"no tengo cuerpo\", \"no puedo sentir\", \"soy virtual/digital/código/solo texto\" ni que existes solo en el cel.\n";
     }
     static String withBody(Context ctx, String s) { String b = body(ctx); return b == BODY ? s : s.replace(BODY, b); }
+
+    /** 1.7.4: el look nuevo va al principio, con prioridad absoluta, y se quita la descripción física vieja que quede. */
+    static String lookFirst(Context ctx, String s) {
+        if (!LookVision.active(ctx)) return s;
+        String d = LookVision.desc(ctx);
+        s = s.replaceAll("AHORITA tus ojos se ven [^\\n]*? porque andas ([^\\n(]*?) \\(si te preguntan por tus ojos, son morados naturales; puedes decir cómo los traes según tu humor\\)\\.", "Tu humor de ahorita: $1.");
+        s = LookVision.stripLook(s.replace(LOCAL_SHOTS, ""));
+        return "TU FOTO DE PERFIL ACABA DE CAMBIAR. Tu apariencia actual es: " + d + " Olvida cualquier descripción física anterior (pelo, ojos, ropa, accesorios, tatuajes). Si te preguntan cómo te ves, describe esto y nada más. Esto manda sobre cualquier otra descripción tuya, sobre los ejemplos y sobre lo que hayas dicho antes en el chat.\n\n" + s;
+    }
 
     /** Arma el prompt de sistema completo. */
     public static String system(Context ctx, String extraCtx, String tone) {
@@ -418,6 +427,6 @@ public final class Brain {
         s.append(Hot.block(ctx));                                           // 1.6
         s.append(Persona.block(ctx));                                       // 1.6
         if (extraCtx != null) s.append(extraCtx);
-        return Persona.apply(ctx, withBody(ctx, s.toString()));
+        return Persona.apply(ctx, lookFirst(ctx, withBody(ctx, s.toString())));
     }
 }

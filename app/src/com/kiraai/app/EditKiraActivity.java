@@ -53,12 +53,12 @@ public class EditKiraActivity extends Screen {
                 if (isFinishing()) return;
                 an.setEnabled(true); an.setText("🔄 Analizar foto otra vez");
                 if (LookVision.MINOR.equals(r)) { Look.resetAvatar(this); LookVision.setDesc(this, ""); look.setText(""); Toast.makeText(this, "Esa foto parece de una persona menor de edad, así que no la uso. Volvió la foto original.", Toast.LENGTH_LONG).show(); }
-                else if (r == null) Toast.makeText(this, "No pude analizarla (sin llave, sin internet o falló). Escríbela a mano.", Toast.LENGTH_LONG).show();
-                else look.setText(r);
+                else if (r == null) Toast.makeText(this, "No pude analizarla. Motivo: " + LookVision.lastError() + ". Escríbela a mano.", Toast.LENGTH_LONG).show();
+                else { LookVision.setDesc(this, r); LookVision.cleanMemory(this); LookVision.noteChange(this, "🖼️ Cambié mi foto, ahora me veo así: " + r); look.setText(r); Toast.makeText(this, "Listo, ahora me veo así: " + r, Toast.LENGTH_LONG).show(); }
             }); }).start();
         });
         Button lo = Ui.button(this, "↩ Foto original", 0xFF2E2440); body.addView(lo, Ui.lpm(this, -1, -2, 8));
-        lo.setOnClickListener(v -> { Look.resetAvatar(this); LookVision.setDesc(this, ""); look.setText(""); Toast.makeText(this, "Foto original ✅", Toast.LENGTH_SHORT).show(); });
+        lo.setOnClickListener(v -> { Look.resetAvatar(this); LookVision.setDesc(this, ""); LookVision.noteChange(this, "🖼️ Volví a mi foto original, otra vez me veo como siempre."); look.setText(""); Toast.makeText(this, "Foto original ✅", Toast.LENGTH_SHORT).show(); });
         Button sv = Ui.button(this, "💾 Guardar", 0xFF8A2BE2); body.addView(sv, Ui.lpm(this, -1, -2, 16)); sv.setOnClickListener(v -> save());
         Button or = Ui.button(this, "↩ Original (Kira, su personalidad y mujer)", 0xFF2E2440); body.addView(or, Ui.lpm(this, -1, -2, 8));
         or.setOnClickListener(v -> { Persona.resetAll(this); sel.clear(); male = false; name.setText("Kira"); pers.setText(Persona.current(this)); drawChips(); drawGender(); Toast.makeText(this, "Volvió a lo original ✅", Toast.LENGTH_SHORT).show(); });

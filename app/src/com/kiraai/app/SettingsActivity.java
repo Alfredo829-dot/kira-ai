@@ -66,7 +66,7 @@ public class SettingsActivity extends Screen {
         Button avB = Ui.button(this, "🖼️ Cambiar foto de perfil", 0xFF2E2440); body.addView(avB, Ui.lpm(this, -1, -2, 8));
         avB.setOnClickListener(v -> pick("image/*", RQ_AVATAR));
         Button avO = Ui.button(this, "↩ Foto original", 0xFF2E2440); body.addView(avO, Ui.lpm(this, -1, -2, 8));
-        avO.setOnClickListener(v -> { Look.resetAvatar(this); LookVision.setDesc(this, ""); Toast.makeText(this, "Foto original ✅", Toast.LENGTH_SHORT).show(); });   // 1.7.3
+        avO.setOnClickListener(v -> { Look.resetAvatar(this); LookVision.setDesc(this, ""); LookVision.noteChange(this, "🖼️ Volví a mi foto original, otra vez me veo como siempre."); Toast.makeText(this, "Foto original ✅", Toast.LENGTH_SHORT).show(); });   // 1.7.3
         note("El fondo puede ser un video (se repite en loop) o una foto. La foto de perfil se recorta en cuadrado y sale en la barra de arriba.");
         Button recK = Ui.button(this, "🧠 Lo que recuerdo de ti", 0xFF2E2440); body.addView(recK, Ui.lpm(this, -1, -2, 8));
         recK.setOnClickListener(v -> startActivity(new Intent(this, RecallActivity.class)));
@@ -315,12 +315,12 @@ public class SettingsActivity extends Screen {
                 boolean ok = Look.saveAvatar(this, u);
                 if (!ok) { runOnUiThread(() -> Toast.makeText(this, "No se pudo usar esa imagen", Toast.LENGTH_LONG).show()); return; }
                 LookVision.setDesc(this, "");   // 1.7.3: la descripción vieja ya no aplica
-                runOnUiThread(() -> Toast.makeText(this, "Foto cambiada ✅ Analizando cómo se ve ahora…", Toast.LENGTH_SHORT).show());
+                runOnUiThread(() -> Toast.makeText(this, "Analizando tu nueva foto…", Toast.LENGTH_LONG).show());
                 String r = LookVision.analyze(this);
                 final String msg;
                 if (LookVision.MINOR.equals(r)) { Look.resetAvatar(this); msg = "Esa foto parece de una persona menor de edad, así que no la uso. Se queda la foto anterior."; }
-                else if (r == null) msg = "Foto de perfil cambiada ✅ No pude analizarla (sin llave, sin internet o falló). Puedes escribir su apariencia en 🎭 Editar a Kira → Mi apariencia.";
-                else { LookVision.setDesc(this, r); msg = "Foto de perfil cambiada ✅ Así se ve ahora: " + r; }
+                else if (r == null) msg = "Foto de perfil cambiada ✅, pero no pude analizarla. Motivo: " + LookVision.lastError() + ". Puedes escribir su apariencia en 🎭 Editar a Kira → Mi apariencia.";
+                else { LookVision.setDesc(this, r); LookVision.cleanMemory(this); LookVision.noteChange(this, "🖼️ Cambié mi foto, ahora me veo así: " + r); msg = "Listo, ahora me veo así: " + r; }
                 runOnUiThread(() -> new AlertDialog.Builder(this).setTitle("🖼️ Foto de perfil").setMessage(msg).setPositiveButton("OK", null).show());
             }).start();
         }

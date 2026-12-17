@@ -818,10 +818,11 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     private void sendChatImage(final Uri u) {
         final String caption = input.getText().toString().trim(); input.setText("");
         setBusy(true);
+        if (typingTv != null) typingTv.setText(" Kira está viendo tu foto…");   // 1.7.4
         imgExec.execute(() -> {
             final String key = ChatVision.save(this, u);
             h.post(() -> {
-                if (key == null) { setBusy(false); toast("No se pudo leer esa imagen"); return; }
+                if (key == null) { setBusy(false); if (typingTv != null) typingTv.setText(" " + Persona.name(this) + " está escribiendo…"); toast("No se pudo leer esa imagen"); return; }
                 Item it = addItem("user", caption, ChatVision.TAG, key, null);
                 lastUserAt = System.currentTimeMillis(); idlePinged = false; h.removeCallbacks(idleTick);
                 replyToImage(it);
@@ -832,8 +833,8 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         final boolean serious = prefs.flag("serious", false);
         String sys = Brain.system(this, null, tone) + (serious ? SERIOUS : "");
         final List<Ai.Msg> hist = new ArrayList<>();
-        int from = Math.max(0, items.size() - 16);
-        for (int i = from; i < items.size(); i++) { Item x = items.get(i); if (x == uit || x.role.equals("system")) continue;
+        int from = Math.max(0, items.size() - 7);   // 1.7.4: historial corto
+        for (int i = from; i < items.size(); i++) { Item x = items.get(i); if (x == uit) continue; if (x.role.equals("system")) { if (LookVision.isLookNote(x) && x.text != null) hist.add(new Ai.Msg("user", "(" + x.text + ")")); continue; }
             String tx = ChatVision.isUserImg(x) ? "(él te mandó una imagen" + (ChatVision.note(x).isEmpty() ? "" : ": " + ChatVision.note(x)) + ") " + (x.text == null ? "" : x.text) : x.text;
             if (tx != null && !tx.trim().isEmpty()) hist.add(new Ai.Msg(x.role, tx)); }
         while (!hist.isEmpty() && !hist.get(0).role.equals("user")) hist.remove(0);
@@ -842,7 +843,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         exec.execute(() -> {
             ChatVision.Out o = ChatVision.reply(this, fsys, hist, uit.img, uit.text, adult);
             h.post(() -> {
-                setBusy(false);
+                setBusy(false); if (typingTv != null) typingTv.setText(" " + Persona.name(this) + " está escribiendo…");
                 if (o.fail || o.text == null || o.text.isEmpty()) { add("assistant", "uy, no pude ver bien esa imagen 😩 ¿me la mandas otra vez? (necesito internet y una llave de Gemini o Groq)", "imagen"); return; }
                 ChatVision.setNote(uit, o.note); save();
                 if (o.minor && prefs.adult()) { prefs.put("adult", false); }
@@ -923,7 +924,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         final String sysBase = Brain.system(this, null, tone) + (serious ? SERIOUS : Shots.block(this, lastU, mood, false));   // 1.6: 3 a 5 ejemplos de estilo
         final List<Ai.Msg> msgs = new ArrayList<>();
         int from = Math.max(0, items.size() - 24);
-        for (int i = from; i < items.size(); i++) { Item it = items.get(i); if (it.role.equals("system")) continue;
+        for (int i = from; i < items.size(); i++) { Item it = items.get(i); if (it.role.equals("system")) { if (LookVision.isLookNote(it) && it.text != null) msgs.add(new Ai.Msg("user", "(" + it.text + ". Esta es mi apariencia actual.)")); continue; }   // 1.7.4
             String tx = ChatVision.isUserImg(it) ? "(él te mandó una imagen" + (ChatVision.note(it).isEmpty() ? "" : ": " + ChatVision.note(it)) + ")" + (it.text == null || it.text.isEmpty() ? "" : " " + it.text)
                 : it.img != null ? "(le mandaste una foto" + (it.via != null && it.via.contains("Kira") ? " tuya" : "") + ")" + (it.text == null || it.text.isEmpty() ? "" : " " + it.text) : it.text;
             if (tx == null || tx.isEmpty()) continue;
