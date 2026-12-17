@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
 /** Fotos/imágenes por chat: primero el enlace de Alfredo (si hay), si falla Pollinations gratis. */
 final class Img {
     static final int W = 768, H = 1152, TIMEOUT = 60_000;
-    static final String LOOK = "photorealistic photo of Kira, a 23-year-old adult woman (clearly adult), long black hair with purple streaks, straight bangs, high ponytail, purple eyes, light skin, black choker, black strappy harness bikini top with rings, black shorts with white side stripes, black fingerless gloves, dragon tattoos on arms and body";
+    static final String LOOK = "photorealistic photo of Kira, a 23-year-old adult woman (clearly adult), long straight reddish-brown hair with bangs, brown eyes, nose ring, thin gold necklace, light skin, black strapless crop top, black distressed denim shorts, casual sexy style";
     static final int CI = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
     /** "mándame foto de…", "hazme una imagen de…", "dibújame…", "una selfie", "foto tuya"… → lo que pide (o "" si es foto de ella sin detalle). */
     static final Pattern ASK = Pattern.compile("(?:^|\\s)(?:m[aá]nda(?:me|le)?|p[aá]sa(?:me)?|env[ií]a(?:me)?|ens[eé][ñn]a(?:me)?|qui[eé]ro|hazme|h[aá]z(?:me)?|t[oó]ma(?:te)?|s[aá]ca(?:te)?|gener[aá](?:me)?|crea(?:me)?|dib[uú]ja(?:me|le)?)\\s+(?:una?\\s+|otra\\s+|tu\\s+)?(?:foto(?:grafía|grafia|s)?|imagen|selfie|dibujo|pic)\\b\\s*(?:de\\s+|del\\s+|con\\s+|tuya\\s*|en\\s+)?(.{0,200})$", CI);
