@@ -274,6 +274,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         }
         if (it.text != null && !it.text.isEmpty()) {
             TextView t = Ui.text(this, it.text, 16.5f, sys ? 0xFFE9DDF5 : Color.WHITE);
+            if (!sys) t.setShadowLayer(Ui.dp(this, 2), 0, Ui.dp(this, 1), 0x99000000);   // 1.7.1: sombra sutil para leer sobre el video
             t.setLineSpacing(Ui.dp(this, 2), 1.06f); t.setMaxWidth((int) (sw * 0.90));   // 1.7: más ancho, sin scroll dentro
             t.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
             b.addView(t);

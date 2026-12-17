@@ -38,12 +38,13 @@ final class BubbleBg extends Drawable {
             path.addPath(tp);
         }
         if (me) {
-            int top0 = blend(accent, 0xFFB061FF, 0.55f), bot0 = blend(accent, 0xFF3A0E6E, 0.62f);
+            // 1.7.1: más transparentes (~50%)
+            int top0 = (blend(accent, 0xFFB061FF, 0.55f) & 0x00FFFFFF) | 0x80000000, bot0 = (blend(accent, 0xFF3A0E6E, 0.62f) & 0x00FFFFFF) | 0x80000000;
             fill.setShader(new LinearGradient(0, top, 0, bot, top0, bot0, Shader.TileMode.CLAMP));
             stroke.setColor(0x40FFFFFF);
             shine.setShader(new LinearGradient(0, top, 0, top + (bot - top) * 0.5f, 0x30FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
         } else {
-            fill.setShader(new LinearGradient(0, top, 0, bot, 0xD8261E30, 0xCC140F1B, Shader.TileMode.CLAMP));
+            fill.setShader(new LinearGradient(0, top, 0, bot, 0x59261E30, 0x59140F1B, Shader.TileMode.CLAMP));
             stroke.setColor(0x38D9C4FF);
             shine.setShader(new LinearGradient(0, top, 0, top + (bot - top) * 0.45f, 0x1EFFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP));
         }
