@@ -15,7 +15,7 @@ import java.util.LinkedHashSet;
 
 /** v1.6: 🎭 Editar a Kira — nombre, personalidad (texto + chips) y Mujer / Hombre. */
 public class EditKiraActivity extends Screen {
-    EditText name, pers; LinearLayout chips, genderRow; final LinkedHashSet<String> sel = new LinkedHashSet<>(); boolean male;
+    EditText name, pers, look; LinearLayout chips, genderRow; final LinkedHashSet<String> sel = new LinkedHashSet<>(); boolean male;
 
     EditText field(String hint) {
         EditText e = new EditText(this); e.setHint(hint); e.setHintTextColor(0xFF7C7585); e.setTextColor(Color.WHITE);
@@ -39,6 +39,26 @@ public class EditKiraActivity extends Screen {
         body.addView(Ui.title(this, "Género"));
         genderRow = Ui.row(this); body.addView(genderRow, Ui.lpm(this, -1, -2, 6)); drawGender();
         note("Con Hombre habla como vato de barrio, en masculino. La foto y la voz se quedan igual.");
+        // 1.7.3: apariencia
+        body.addView(Ui.title(this, "👀 Mi apariencia"));
+        note("Cómo se ve Kira según su foto de perfil. Se llena sola al cambiar la foto; también la puedes escribir tú.");
+        look = field("Así se ve…"); look.setText(LookVision.desc(this)); look.setMinLines(3); look.setGravity(Gravity.TOP);
+        look.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        body.addView(look, Ui.lpm(this, -1, -2, 6));
+        Button an = Ui.button(this, "🔄 Analizar foto otra vez", 0xFF2E2440); body.addView(an, Ui.lpm(this, -1, -2, 8));
+        an.setOnClickListener(v -> {
+            if (!Look.hasAvatar(this)) { Toast.makeText(this, "Primero cambia la foto de perfil en Ajustes.", Toast.LENGTH_LONG).show(); return; }
+            an.setEnabled(false); an.setText("⏳ Analizando…");
+            new Thread(() -> { String r = LookVision.analyze(this); runOnUiThread(() -> {
+                if (isFinishing()) return;
+                an.setEnabled(true); an.setText("🔄 Analizar foto otra vez");
+                if (LookVision.MINOR.equals(r)) { Look.resetAvatar(this); LookVision.setDesc(this, ""); look.setText(""); Toast.makeText(this, "Esa foto parece de una persona menor de edad, así que no la uso. Volvió la foto original.", Toast.LENGTH_LONG).show(); }
+                else if (r == null) Toast.makeText(this, "No pude analizarla (sin llave, sin internet o falló). Escríbela a mano.", Toast.LENGTH_LONG).show();
+                else look.setText(r);
+            }); }).start();
+        });
+        Button lo = Ui.button(this, "↩ Foto original", 0xFF2E2440); body.addView(lo, Ui.lpm(this, -1, -2, 8));
+        lo.setOnClickListener(v -> { Look.resetAvatar(this); LookVision.setDesc(this, ""); look.setText(""); Toast.makeText(this, "Foto original ✅", Toast.LENGTH_SHORT).show(); });
         Button sv = Ui.button(this, "💾 Guardar", 0xFF8A2BE2); body.addView(sv, Ui.lpm(this, -1, -2, 16)); sv.setOnClickListener(v -> save());
         Button or = Ui.button(this, "↩ Original (Kira, su personalidad y mujer)", 0xFF2E2440); body.addView(or, Ui.lpm(this, -1, -2, 8));
         or.setOnClickListener(v -> { Persona.resetAll(this); sel.clear(); male = false; name.setText("Kira"); pers.setText(Persona.current(this)); drawChips(); drawGender(); Toast.makeText(this, "Volvió a lo original ✅", Toast.LENGTH_SHORT).show(); });
@@ -62,6 +82,7 @@ public class EditKiraActivity extends Screen {
         }
     }
     void save() {
+        if (look != null) { String l = look.getText().toString().trim(); if (Ai.minorSignal(l)) { Toast.makeText(this, "Esa apariencia no se puede: nada de menores ni juvenil.", Toast.LENGTH_LONG).show(); return; } LookVision.setDesc(this, Look.hasAvatar(this) ? l : ""); }
         String t = pers.getText().toString().trim();
         if (Ai.minorSignal(t) || Ai.guard(t, false) != null) { Toast.makeText(this, "Esa personalidad no se puede: nada con menores ni juvenil.", Toast.LENGTH_LONG).show(); return; }
         String nm = Persona.cleanName(name.getText().toString());

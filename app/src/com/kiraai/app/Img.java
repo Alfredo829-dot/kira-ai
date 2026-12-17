@@ -65,6 +65,12 @@ final class Img {
     }
     static boolean blocked(String t) { return NUDE.matcher(t).find() || Ai.SEXY.matcher(t).find() || Ai.minorSignal(t) || Ai.guard(t, false) != null; }
 
+    static String prompt(Context c, String what, boolean her) {
+        String d = LookVision.desc(c);
+        if (her && !d.isEmpty() && Look.hasAvatar(c))   // 1.7.3: fotos generadas con el look nuevo
+            return "photorealistic photo of Kira, a 23-year-old adult (clearly adult). Current look: " + d + (what.isEmpty() ? ", casual selfie looking at camera, playful smile" : ", " + what) + ", realistic smartphone photo, natural light, high detail, safe for work";
+        return prompt(what, her);
+    }
     static String prompt(String what, boolean her) {
         if (her) return LOOK + (what.isEmpty() ? ", casual selfie in her dim purple neon bedroom, looking at camera, playful smile" : ", " + what) + ", realistic smartphone photo, natural light, high detail, safe for work";
         return what + ", high quality, detailed";

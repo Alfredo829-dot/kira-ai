@@ -115,7 +115,7 @@ public final class Ai {
 
     private static final Map<String, Integer> rr = new HashMap<>();
     private static final Map<String, Long> cooldown = new HashMap<>();
-    private static synchronized String nextKey(String prov, List<String> keys) {
+    static synchronized String nextKey(String prov, List<String> keys) {
         long now = System.currentTimeMillis(); int idx = rr.containsKey(prov) ? rr.get(prov) : 0;
         for (int i = 0; i < keys.size(); i++) {
             String k = keys.get((idx + i) % keys.size());
@@ -124,7 +124,7 @@ public final class Ai {
         }
         return null;
     }
-    private static synchronized void cool(String k) { cooldown.put(k, System.currentTimeMillis() + 60_000); }
+    static synchronized void cool(String k) { cooldown.put(k, System.currentTimeMillis() + 60_000); }
     public static synchronized int coolingCount(List<String> keys) {
         int n = 0; long now = System.currentTimeMillis();
         for (String k : keys) { Long u = cooldown.get(k); if (u != null && u > now) n++; } return n;
@@ -155,6 +155,7 @@ public final class Ai {
         public Check check; public int rejects; public String lastRejected;
         /** Para el modelo del cel: prompt corto y estable, pistas por respuesta y texto en vivo. */
         public boolean hotLive; public Context ctx;   // 1.6
+        public boolean smart;   // 1.7.3: modo inteligente
         public String localSys, localHints; public Llm.Stream stream; public int localMax = 110;
     }
     static boolean reject(Opts o, String t) {
@@ -286,6 +287,7 @@ public final class Ai {
     private static Result viaOpenAI(Context ctx, String prov, List<String> keys, String sys, List<Msg> msgs, Opts o) throws ProvErr {
         List<String> models = new ArrayList<>();
         for (String m : models(prov, o.adult)) models.add(m);
+        if (o.smart && prov.equals("groq")) { models.remove("openai/gpt-oss-120b"); models.add(0, "openai/gpt-oss-120b"); }   // 1.7.3: el más capaz primero
         boolean discovered = false; ProvErr last = null;
         for (int mi = 0; mi < models.size() && mi < 10; mi++) {
             String model = models.get(mi);
@@ -312,6 +314,7 @@ public final class Ai {
 
     private static Result viaGemini(Context ctx, List<String> keys, String sys, List<Msg> msgs, Opts o) throws ProvErr {
         List<String> models = new ArrayList<>(); for (String m : GEM_PREF) models.add(m);
+        if (o.smart) { models.remove("gemini-3.8-flash"); models.add(0, "gemini-3.8-flash"); }   // 1.7.3
         boolean discovered = false; ProvErr last = null;
         for (int mi = 0; mi < models.size() && mi < 8; mi++) {
             for (int tries = 0; tries < keys.size(); tries++) {

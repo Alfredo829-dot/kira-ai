@@ -202,6 +202,9 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         input.setOnFocusChangeListener((v, f) -> { if (f) scrollDown(); });
         pill.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         pill.addView(icon(R.drawable.ic_emoji, v -> emojis(v), "Emojis"), Ui.lp(Ui.dp(this, 42), Ui.dp(this, 46)));
+        TextView clip = Ui.text(this, "📎", 20, Color.WHITE); clip.setGravity(Gravity.CENTER); clip.setContentDescription("Mandar imagen");   // 1.7.3
+        clip.setOnClickListener(v -> pickChatImage());
+        pill.addView(clip, Ui.lp(Ui.dp(this, 40), Ui.dp(this, 46)));
         ImageView send = icon(R.drawable.ic_send, null, "Enviar");
         android.graphics.drawable.GradientDrawable sb = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0xFFB061FF, 0xFF6A1BBE});
         sb.setShape(android.graphics.drawable.GradientDrawable.OVAL); send.setBackground(sb);
@@ -461,6 +464,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         if (busy) { status.setText("escribiendo..."); return; }
         String em = Humano.eff(prefs); String[] m = Brain.mood(em);
         String s = prefs.mood().equals("auto") ? "en línea · ✨ " + m[2] + " " + Humano.spec(em).label : "en línea · " + m[2] + " " + Humano.spec(em).label;
+        if (prefs.flag("serious", false)) s = "🧠 modo inteligente · " + s;   // 1.7.3
         if (demo != null && demo.state() == DemoLock.OK) s += " · demo " + (int) Math.ceil(demo.left() / 60000.0) + " min";
         status.setText(s);
     }
@@ -525,7 +529,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
 
 
     // ================= 1.5.3 exportar / importar conversación =================
-    private static final int RQ_SAVE_TXT = 531, RQ_SAVE_JSON = 532, RQ_OPEN = 533;
+    private static final int RQ_SAVE_TXT = 531, RQ_SAVE_JSON = 532, RQ_OPEN = 533, RQ_CHAT_IMG = 534;
     private String pendingExport; private boolean pendingExportJson;
 
     private List<ChatIO.Msg> snapshot() {
@@ -572,6 +576,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             catch (Exception e) { toast("No se pudo guardar"); }
             return;
         }
+        if (rq == RQ_CHAT_IMG) { final Uri iu = u; sendChatImage(iu); return; }   // 1.7.3
         if (rq == RQ_OPEN) { final Uri uu = u; imgExec.execute(() -> { String s = readAll(uu); h.post(() -> offerImport(s)); }); }
     }
     private String readAll(Uri u) {
@@ -611,6 +616,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     private void openMenu(View anchor) {
         PopupMenu m = new PopupMenu(this, anchor);
         m.getMenu().add(0, 1, 0, "🎭 Humor de Kira");
+        m.getMenu().add(0, 11, 0, prefs.flag("serious", false) ? "🧠 Modo inteligente: PRENDIDO (apagar)" : "🧠 Modo inteligente / En serio");   // 1.7.3
         m.getMenu().add(0, 2, 0, "🎮 Jugar algo");
         m.getMenu().add(0, 3, 0, "🎲 Sorpréndeme");
         m.getMenu().add(0, 4, 0, "💜 Recuerdos");
@@ -623,6 +629,8 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         m.setOnMenuItemClickListener(mi -> {
             switch (mi.getItemId()) {
                 case 1: pickMood(); break;
+                case 11: { boolean on = !prefs.flag("serious", false); prefs.put("serious", on); refreshStatus();
+                    add("system", on ? "🧠 Modo inteligente prendido: te ayudo en serio, sin coqueteo." : "😈 Modo normal: ya volví a ser yo.", null); break; }
                 case 2: pickGame(); break;
                 case 3: surprise(); break;
                 case 4: go(MemoriesActivity.class); break;
@@ -737,7 +745,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         toast("Prompt copiado, pégalo si no aparece");
     }
 
-    private void photo(String what, boolean her) { photoPrompt(Img.prompt(what, her), her); }
+    private void photo(String what, boolean her) { photoPrompt(Img.prompt(this, what, her), her); }
     private void photoPrompt(final String prompt, boolean her) {
         if (geminiEngine(prefs)) { geminiPhoto(prompt); return; }
         final String key = "k" + System.currentTimeMillis() + rnd.nextInt(1000);
@@ -798,6 +806,55 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         busy = b; typingRow.setVisibility(b ? View.VISIBLE : View.GONE); refreshStatus();
         if (b) { typingRow.setAlpha(0f); typingRow.setTranslationY(Ui.dp(this, 10)); typingRow.animate().alpha(1f).translationY(0).setDuration(220).start(); typingRow.getChildAt(0).invalidate(); }
     }
+
+
+    // ================= 1.7.3: él manda una imagen =================
+    private void pickChatImage() {
+        if (locked()) return;
+        if (busy) { toast("Espérame, ando contestando 😅"); return; }
+        try { startActivityForResult(new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*"), RQ_CHAT_IMG); }
+        catch (Exception e) { toast("Este cel no deja abrir la galería"); }
+    }
+    private void sendChatImage(final Uri u) {
+        final String caption = input.getText().toString().trim(); input.setText("");
+        setBusy(true);
+        imgExec.execute(() -> {
+            final String key = ChatVision.save(this, u);
+            h.post(() -> {
+                if (key == null) { setBusy(false); toast("No se pudo leer esa imagen"); return; }
+                Item it = addItem("user", caption, ChatVision.TAG, key, null);
+                lastUserAt = System.currentTimeMillis(); idlePinged = false; h.removeCallbacks(idleTick);
+                replyToImage(it);
+            });
+        });
+    }
+    private void replyToImage(final Item uit) {
+        final boolean serious = prefs.flag("serious", false);
+        String sys = Brain.system(this, null, tone) + (serious ? SERIOUS : "");
+        final List<Ai.Msg> hist = new ArrayList<>();
+        int from = Math.max(0, items.size() - 16);
+        for (int i = from; i < items.size(); i++) { Item x = items.get(i); if (x == uit || x.role.equals("system")) continue;
+            String tx = ChatVision.isUserImg(x) ? "(él te mandó una imagen" + (ChatVision.note(x).isEmpty() ? "" : ": " + ChatVision.note(x)) + ") " + (x.text == null ? "" : x.text) : x.text;
+            if (tx != null && !tx.trim().isEmpty()) hist.add(new Ai.Msg(x.role, tx)); }
+        while (!hist.isEmpty() && !hist.get(0).role.equals("user")) hist.remove(0);
+        for (int i = hist.size() - 1; i > 0; i--) if (hist.get(i).role.equals(hist.get(i - 1).role)) { hist.set(i - 1, new Ai.Msg(hist.get(i).role, hist.get(i - 1).text + "\n" + hist.get(i).text)); hist.remove(i); }
+        final String fsys = sys; final boolean adult = prefs.adult() && !serious;
+        exec.execute(() -> {
+            ChatVision.Out o = ChatVision.reply(this, fsys, hist, uit.img, uit.text, adult);
+            h.post(() -> {
+                setBusy(false);
+                if (o.fail || o.text == null || o.text.isEmpty()) { add("assistant", "uy, no pude ver bien esa imagen 😩 ¿me la mandas otra vez? (necesito internet y una llave de Gemini o Groq)", "imagen"); return; }
+                ChatVision.setNote(uit, o.note); save();
+                if (o.minor && prefs.adult()) { prefs.put("adult", false); }
+                String t = o.minor ? o.text : Humano.polish(o.text, Humano.eff(prefs), true, serious ? 4 : 1.6);
+                if (o.minor) t = o.text;
+                t = Persona.reply(this, t);
+                if (t.isEmpty()) t = "ya la vi";
+                for (String part : split(t)) add("assistant", part, "visión");
+            });
+        });
+    }
+    static final String SERIOUS = "\n🧠 MODO INTELIGENTE / EN SERIO (él lo prendió): ahora eres su asistente experto y lo ayudas de verdad. Piensa antes de contestar y responde claro, correcto y bien ordenado: paso a paso cuando sea una tarea, explicación, plan, texto, cuenta o duda de su negocio o de su cel. Puedes usar listas o pasos numerados si ayudan. Si no sabes algo, dilo y no inventes datos. SIN coqueteo, SIN nada hot ni sexual, sin albures. Mantén tu tono mexicano, cálido y cercano, de tú a tú, sin sonar acartonada. Sigues siendo tú y nunca dices que eres una IA.";
 
     void send(String text) {
         if (locked()) return;
@@ -862,18 +919,21 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         }
         lh.append(Brain.toneText(tone, prefs.adult()));
         int luS = lastUserIndex(); String lastU = luS >= 0 && items.get(luS).text != null ? items.get(luS).text : "";
-        final String sysBase = Brain.system(this, null, tone) + Shots.block(this, lastU, mood, false);   // 1.6: 3 a 5 ejemplos de estilo
+        final boolean serious = prefs.flag("serious", false);   // 1.7.3
+        final String sysBase = Brain.system(this, null, tone) + (serious ? SERIOUS : Shots.block(this, lastU, mood, false));   // 1.6: 3 a 5 ejemplos de estilo
         final List<Ai.Msg> msgs = new ArrayList<>();
         int from = Math.max(0, items.size() - 24);
         for (int i = from; i < items.size(); i++) { Item it = items.get(i); if (it.role.equals("system")) continue;
-            String tx = it.img != null ? "(le mandaste una foto" + (it.via != null && it.via.contains("Kira") ? " tuya" : "") + ")" + (it.text == null || it.text.isEmpty() ? "" : " " + it.text) : it.text;
+            String tx = ChatVision.isUserImg(it) ? "(él te mandó una imagen" + (ChatVision.note(it).isEmpty() ? "" : ": " + ChatVision.note(it)) + ")" + (it.text == null || it.text.isEmpty() ? "" : " " + it.text)
+                : it.img != null ? "(le mandaste una foto" + (it.via != null && it.via.contains("Kira") ? " tuya" : "") + ")" + (it.text == null || it.text.isEmpty() ? "" : " " + it.text) : it.text;
             if (tx == null || tx.isEmpty()) continue;
             msgs.add(new Ai.Msg(it.role, tx)); }
         if (hiddenUser != null) msgs.add(new Ai.Msg("user", hiddenUser));
         while (!msgs.isEmpty() && !msgs.get(0).role.equals("user")) msgs.remove(0);
         // fusiona turnos seguidos del mismo rol (algunos proveedores lo exigen)
         for (int i = msgs.size() - 1; i > 0; i--) if (msgs.get(i).role.equals(msgs.get(i - 1).role)) { msgs.set(i - 1, new Ai.Msg(msgs.get(i).role, msgs.get(i - 1).text + "\n" + msgs.get(i).text)); msgs.remove(i); }
-        final Ai.Opts o = new Ai.Opts(); o.adult = prefs.adult(); o.temp = sp.temp; o.max = sp.maxTok + (prefs.intense() ? 120 : 0);
+        final Ai.Opts o = new Ai.Opts(); o.adult = prefs.adult() && !serious; o.smart = serious;
+        if (serious) { o.max = Math.max(o.max, 900); o.temp = 0.6; curCapMul = Math.max(curCapMul, 4.0); curKeepQ = true; } o.temp = sp.temp; o.max = sp.maxTok + (prefs.intense() ? 120 : 0);
         o.check = botQ ? Humano::badBotQ : Humano::bad; o.ctx = getApplicationContext(); o.hotLive = prefs.adult() && !prefs.flag("hot_stop", false);   /* 1.6 */ o.localSys = Brain.systemLocal(this); o.stream = txt -> h.post(() -> liveUpdate(txt));
         final String ex = extra.toString(); final String lhs = lh.toString();
         final Item lastUser = lastUserIndex() >= 0 ? items.get(lastUserIndex()) : null;
@@ -954,7 +1014,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             for (String q : text.split("(?<=[.!?…])\\s*|\\n+")) if (!q.isEmpty() && !IMAGINE.matcher(q).find() && !Ai.isRefusal(q)) kb.append(q).append(' ');
             text = kb.toString().trim();
         }
-        text = Humano.polish(text, mood, curKeepQ, curCapMul);
+        text = prefs.flag("serious", false) ? text.trim() : Humano.polish(text, mood, curKeepQ, curCapMul);   // 1.7.3: en serio no se recorta ni se le quitan listas
         text = Persona.reply(this, text);   // 1.6: masculino si es hombre
         if (reac == null && rnd.nextInt(9) == 0) reac = Humano.spec(mood).reac;
         if (text.isEmpty() && fotoTag == null) text = "jaja";
@@ -974,7 +1034,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             }
             setBusy(false);
             if (resumed && !locked() && prefs.flag("voz_auto", false) && !parts.isEmpty()) Voz.speak(MainActivity.this, prefs, android.text.TextUtils.join(" ", parts), null);   // 1.5.4
-            if (ft != null) { boolean other = ft.startsWith("OBJ:"); String w = other ? ft.substring(4).trim() : ft; photoPrompt(Img.prompt(w, !other), !other); }
+            if (ft != null) { boolean other = ft.startsWith("OBJ:"); String w = other ? ft.substring(4).trim() : ft; photoPrompt(Img.prompt(this, w, !other), !other); }
             scheduleIdle();
         };
         h.postDelayed(step[0], wasLive || parts.isEmpty() ? 0 : Math.max(0, Math.min(1900, parts.get(0).length() * 30 - 500)));
