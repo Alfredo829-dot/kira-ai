@@ -82,7 +82,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         super.onCreate(b);
         prefs = new Prefs(this);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
-        getWindow().setStatusBarColor(0xFF17151B); getWindow().setNavigationBarColor(0xFF17151B);
+        getWindow().setStatusBarColor(0xFF140E1C); getWindow().setNavigationBarColor(0xFF0C0810);
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         build();
         setContentView(root);
@@ -147,19 +147,22 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         content = Ui.col(this); root.addView(content, new FrameLayout.LayoutParams(-1, -1));
 
         // ---- barra de arriba estilo WhatsApp ----
-        topBar = Ui.row(this); topBar.setBackgroundColor(0xF51D1B21); topBar.setPadding(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
+        topBar = Ui.row(this); topBar.setBackgroundColor(0xD9140E1C);   // 1.7 topBar.setPadding(Ui.dp(this, 2), 0, Ui.dp(this, 2), 0);
         topBar.addView(icon(R.drawable.ic_back, v -> moveTaskToBack(true), "Atrás"), Ui.lp(Ui.dp(this, 46), Ui.dp(this, 56)));
         FrameLayout av = new FrameLayout(this);
         ImageView face = new ImageView(this); face.setImageResource(R.drawable.kira_avatar); face.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        // 1.7: foto redonda con aro de "en línea"
+        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable(); ring.setShape(android.graphics.drawable.GradientDrawable.OVAL); ring.setColor(0xFF2A2234); ring.setStroke(Ui.dp(this, 2), 0xFF9B4DFF);
+        av.setBackground(ring); int rp = Ui.dp(this, 4); av.setPadding(rp, rp, rp, rp);
         face.setBackground(Ui.round(0xFF2A2234, Ui.dp(this, 20))); face.setClipToOutline(true);
-        av.addView(face, new FrameLayout.LayoutParams(Ui.dp(this, 40), Ui.dp(this, 40), Gravity.CENTER));
-        View dot = new View(this); dot.setBackground(Ui.round(0xFF25D366, Ui.dp(this, 6), Ui.dp(this, 2), 0xFF1D1B21));
+        av.addView(face, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        View dot = new View(this); dot.setBackground(Ui.round(0xFF25D366, Ui.dp(this, 6), Ui.dp(this, 2), 0xFF140E1C));
         av.addView(dot, new FrameLayout.LayoutParams(Ui.dp(this, 12), Ui.dp(this, 12), Gravity.BOTTOM | Gravity.END));
-        LinearLayout.LayoutParams avp = Ui.lp(Ui.dp(this, 44), Ui.dp(this, 44)); avp.rightMargin = Ui.dp(this, 10);
+        LinearLayout.LayoutParams avp = Ui.lp(Ui.dp(this, 48), Ui.dp(this, 48)); avp.rightMargin = Ui.dp(this, 10);
         topBar.addView(av, avp);
         av.setOnClickListener(v -> pickMood());
         LinearLayout names = Ui.col(this);
-        TextView name = Ui.text(this, Cfg.DEMO ? "Kira 💜 (demo)" : "Kira 😈💜", 19, Color.WHITE); nameTv = name;   /* 1.6 */ name.setTypeface(Typeface.DEFAULT_BOLD); name.setSingleLine();
+        TextView name = Ui.text(this, Cfg.DEMO ? "Kira 💜 (demo)" : "Kira 😈💜", 18, Color.WHITE); nameTv = name;   /* 1.6 */ name.setTypeface(Typeface.DEFAULT_BOLD); name.setSingleLine();
         status = Ui.text(this, "en línea", 14, 0xFFB8B4BE); status.setSingleLine();
         names.addView(name); names.addView(status);
         names.setOnClickListener(v -> pickMood());
@@ -181,7 +184,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         content.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
 
         // ---- "escribiendo" con puntitos que brincan ----
-        typingRow = Ui.row(this); typingRow.setBackground(Ui.round(0xCC2A2630, Ui.dp(this, 16)));
+        typingRow = Ui.row(this); typingRow.setBackground(Ui.round(0xCC1C1526, Ui.dp(this, 18), Ui.dp(this, 1), 0x33C9A6FF));   // 1.7
         typingRow.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 14), Ui.dp(this, 6));
         Stage.Dots dots = new Stage.Dots(this); typingRow.addView(dots, Ui.lp(Ui.dp(this, 34), Ui.dp(this, 20)));
         TextView tyTx = Ui.text(this, " Kira está escribiendo…", 14, 0xFFE8E2EE); typingTv = tyTx; typingRow.addView(tyTx);   // 1.6
@@ -189,14 +192,23 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         content.addView(typingRow, tp); typingRow.setVisibility(View.GONE);
 
         // ---- barra de escribir ----
-        inputBar = Ui.row(this); inputBar.setBackgroundColor(0xF51D1B21); inputBar.setPadding(Ui.dp(this, 14), Ui.dp(this, 4), Ui.dp(this, 4), Ui.dp(this, 4));
-        input = new EditText(this); input.setHint("Mensaje..."); input.setHintTextColor(0xFF8F8A96); input.setTextColor(Color.WHITE); input.setTextSize(18);
+        inputBar = Ui.row(this); inputBar.setBackgroundColor(0x00000000); inputBar.setPadding(Ui.dp(this, 10), Ui.dp(this, 6), Ui.dp(this, 10), Ui.dp(this, 8));   // 1.7
+        LinearLayout pill = Ui.row(this); pill.setBackground(Ui.round(0xE6221A2C, Ui.dp(this, 26), Ui.dp(this, 1), 0x40C9A6FF));
+        pill.setPadding(Ui.dp(this, 16), 0, Ui.dp(this, 4), 0);
+        inputBar.addView(pill, new LinearLayout.LayoutParams(0, -2, 1));
+        input = new EditText(this); input.setHint("Mensaje..."); input.setHintTextColor(0xFF8F86A0); input.setTextColor(Color.WHITE); input.setTextSize(17);
         input.setBackground(null); input.setMaxLines(5); input.setMinHeight(Ui.dp(this, 48));
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setOnFocusChangeListener((v, f) -> { if (f) scrollDown(); });
-        inputBar.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
-        inputBar.addView(icon(R.drawable.ic_emoji, v -> emojis(v), "Emojis"), Ui.lp(Ui.dp(this, 44), Ui.dp(this, 48)));
-        inputBar.addView(icon(R.drawable.ic_send, v -> sendTyped(), "Enviar"), Ui.lp(Ui.dp(this, 48), Ui.dp(this, 48)));
+        pill.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
+        pill.addView(icon(R.drawable.ic_emoji, v -> emojis(v), "Emojis"), Ui.lp(Ui.dp(this, 42), Ui.dp(this, 46)));
+        ImageView send = icon(R.drawable.ic_send, null, "Enviar");
+        android.graphics.drawable.GradientDrawable sb = new android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, new int[]{0xFFB061FF, 0xFF6A1BBE});
+        sb.setShape(android.graphics.drawable.GradientDrawable.OVAL); send.setBackground(sb);
+        send.setOnClickListener(v -> { v.animate().cancel(); v.setScaleX(0.82f); v.setScaleY(0.82f); v.setRotation(-20f);
+            v.animate().scaleX(1f).scaleY(1f).rotation(0f).setDuration(260).setInterpolator(new OvershootInterpolator(3f)).start(); sendTyped(); });
+        LinearLayout.LayoutParams sp2 = Ui.lp(Ui.dp(this, 50), Ui.dp(this, 50)); sp2.leftMargin = Ui.dp(this, 8);
+        inputBar.addView(send, sp2);
         content.addView(inputBar, Ui.lp(-1, -2));
 
         if (Build.VERSION.SDK_INT >= 30) {
@@ -219,12 +231,26 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     // ================= burbujas =================
     private void renderAll() {
         list.removeAllViews();
-        TextView hoy = Ui.text(this, "HOY", 13, 0xFFE8E2EE); hoy.setBackground(Ui.round(0xCC2A2630, Ui.dp(this, 10)));
-        hoy.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4));
-        LinearLayout.LayoutParams hp = Ui.lp(-2, -2); hp.gravity = Gravity.CENTER_HORIZONTAL; hp.bottomMargin = Ui.dp(this, 8);
-        list.addView(hoy, hp);
-        for (Item it : items) list.addView(bubble(it));
+        String prevDay = null;   // 1.7: separadores por día
+        for (Item it : items) { String d = dayKey(it.t); if (!d.equals(prevDay)) { list.addView(dayChip(dayLabel(it.t))); prevDay = d; } list.addView(bubble(it)); }
+        if (items.isEmpty()) list.addView(dayChip("Hoy"));
         scrollDown();
+    }
+    static String dayKey(long t) { return new SimpleDateFormat("yyyyMMdd", Locale.US).format(new Date(t)); }
+    static String dayLabel(long t) {
+        java.util.Calendar c = java.util.Calendar.getInstance(), n = java.util.Calendar.getInstance(); c.setTimeInMillis(t);
+        String k = dayKey(t); if (k.equals(dayKey(n.getTimeInMillis()))) return "Hoy";
+        n.add(java.util.Calendar.DAY_OF_YEAR, -1); if (k.equals(dayKey(n.getTimeInMillis()))) return "Ayer";
+        String f = new SimpleDateFormat(c.get(java.util.Calendar.YEAR) == java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) ? "EEEE d 'de' MMMM" : "d 'de' MMMM 'de' yyyy", new Locale("es", "MX")).format(new Date(t));
+        return f.substring(0, 1).toUpperCase(Locale.ROOT) + f.substring(1);
+    }
+    private View dayChip(String label) {
+        TextView d = Ui.text(this, label, 12, 0xFFE3D6F2); d.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL)); d.setLetterSpacing(0.04f);
+        d.setBackground(Ui.round(0xB31C1526, Ui.dp(this, 12), Ui.dp(this, 1), 0x33C9A6FF));
+        d.setPadding(Ui.dp(this, 12), Ui.dp(this, 4), Ui.dp(this, 12), Ui.dp(this, 4));
+        LinearLayout w = Ui.row(this); w.setGravity(Gravity.CENTER_HORIZONTAL); w.addView(d);
+        LinearLayout.LayoutParams wp = Ui.lp(-1, -2); wp.topMargin = Ui.dp(this, 6); wp.bottomMargin = Ui.dp(this, 10); w.setLayoutParams(wp);
+        return w;
     }
     private View bubble(final Item it) {
         boolean me = it.role.equals("user"), sys = it.role.equals("system");
@@ -232,9 +258,12 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         LinearLayout b = Ui.col(this);
         int sw = getResources().getDisplayMetrics().widthPixels;
         int acc = accent();
-        int color = sys ? 0xB3302838 : me ? ((0xC8 << 24) | (blend(acc, 0xFF000000, 0.5f) & 0xFFFFFF)) : 0xB31A1320;
-        b.setBackground(Ui.round(color, Ui.dp(this, 14)));
-        b.setPadding(Ui.dp(this, 12), Ui.dp(this, 8), Ui.dp(this, 12), Ui.dp(this, 6));
+        // 1.7: burbujas modernas con colita; él degradado morado, Kira vidrio oscuro
+        int tl = Ui.dp(this, 7);
+        if (sys) b.setBackground(Ui.round(0xB3302838, Ui.dp(this, 14)));
+        else b.setBackground(new BubbleBg(me, true, Ui.dp(this, 20), tl, acc));
+        int px = Ui.dp(this, 14), py = Ui.dp(this, 9);
+        b.setPadding(px + (!me && !sys ? tl : 0), py, px + (me ? tl : 0), Ui.dp(this, 6));
         if (it.img != null) {
             FrameLayout ph = new FrameLayout(this);
             int iw = (int) (sw * 0.66), ih = iw * Img.H / Img.W;
@@ -245,14 +274,15 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         }
         if (it.text != null && !it.text.isEmpty()) {
             TextView t = Ui.text(this, it.text, 16.5f, sys ? 0xFFE9DDF5 : Color.WHITE);
-            t.setLineSpacing(0, 1.08f); t.setMaxWidth((int) (sw * 0.84));
+            t.setLineSpacing(Ui.dp(this, 2), 1.06f); t.setMaxWidth((int) (sw * 0.90));   // 1.7: más ancho, sin scroll dentro
+            t.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
             b.addView(t);
         }
         if (it.src != null && !it.src.isEmpty()) {
-            TextView s = Ui.text(this, "🔗 " + it.src, 11.5f, 0xFFBFA8E0); s.setMaxWidth((int) (sw * 0.84)); b.addView(s);
+            TextView s = Ui.text(this, "🔗 " + it.src, 11.5f, 0xFFBFA8E0); s.setMaxWidth((int) (sw * 0.90)); b.addView(s);
         }
         String meta = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(it.t)) + (me ? " ✓✓" : "");
-        TextView tm = Ui.text(this, meta, 11, 0xFFC9C0D3); tm.setGravity(Gravity.END);
+        TextView tm = Ui.text(this, meta, 10.5f, me ? 0xB3EDE3F7 : 0x99CFC5DA); tm.setGravity(Gravity.END);   // 1.7: hora y palomitas discretas
         if (!me && !sys && !Voz.clean(it.text).isEmpty()) {   // 1.5.4: botón 🔊 en cada mensaje de Kira
             LinearLayout mr = Ui.row(this); mr.setGravity(Gravity.CENTER_VERTICAL);
             TextView sp = Ui.text(this, "🔊", 17, Color.WHITE); sp.setPadding(Ui.dp(this, 2), Ui.dp(this, 2), Ui.dp(this, 14), Ui.dp(this, 2)); sp.setContentDescription("Escuchar a Kira");
@@ -260,16 +290,20 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             mr.addView(sp, new LinearLayout.LayoutParams(-2, -2)); mr.addView(tm, new LinearLayout.LayoutParams(0, -2, 1));
             b.addView(mr, Ui.lp(-1, -2));
         } else b.addView(tm, Ui.lp(-1, -2));
-        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-2, -2); bp.bottomMargin = Ui.dp(this, 10);
+        // 1.7: la burbuja usa casi todo el ancho (lectura completa), alineada a su lado
+        FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(sys ? -2 : -1, -2); bp.bottomMargin = Ui.dp(this, 4);
+        bp.gravity = me ? Gravity.END : Gravity.START;
+        if (!sys) { if (me) bp.leftMargin = Ui.dp(this, 40); else bp.rightMargin = Ui.dp(this, 28); }
+        else bp.gravity = Gravity.CENTER_HORIZONTAL;
         wrap.addView(b, bp);
         TextView badge = Ui.text(this, it.reac == null ? "" : it.reac, 15, Color.WHITE);
         badge.setBackground(Ui.round(0xF02A2234, Ui.dp(this, 12), Ui.dp(this, 1), 0xFF3B3046)); badge.setPadding(Ui.dp(this, 6), Ui.dp(this, 1), Ui.dp(this, 6), Ui.dp(this, 1));
         FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | (me ? Gravity.START : Gravity.END)); gp.leftMargin = Ui.dp(this, 8); gp.rightMargin = Ui.dp(this, 8);
         wrap.addView(badge, gp); badge.setVisibility(it.reac == null ? View.GONE : View.VISIBLE);
         it.badge = badge;
-        LinearLayout.LayoutParams p = Ui.lp(-2, -2); p.topMargin = Ui.dp(this, 2);
+        LinearLayout.LayoutParams p = Ui.lp(-1, -2); p.topMargin = Ui.dp(this, 3);
         p.gravity = sys ? Gravity.CENTER_HORIZONTAL : me ? Gravity.END : Gravity.START;
-        if (me) p.leftMargin = Ui.dp(this, 28); else if (!sys) p.rightMargin = Ui.dp(this, 20);
+        if (sys) { p.leftMargin = Ui.dp(this, 16); p.rightMargin = Ui.dp(this, 16); }   // 1.7
         wrap.setLayoutParams(p);
         b.setOnLongClickListener(v -> { bubbleMenu(b, it); return true; });
         it.view = wrap;
@@ -280,9 +314,9 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         return 0xFF000000 | (r << 16) | (g << 8) | bl;
     }
     private void animateIn(View v, boolean me) {
-        v.setAlpha(0f); v.setTranslationY(Ui.dp(this, 18)); v.setTranslationX(Ui.dp(this, me ? 24 : -24)); v.setScaleX(0.92f); v.setScaleY(0.92f);
+        v.setAlpha(0f); v.setTranslationY(Ui.dp(this, 22)); v.setScaleX(0.97f); v.setScaleY(0.97f);   // 1.7: entrada suave
         v.setPivotX(me ? v.getWidth() : 0);
-        v.animate().alpha(1f).translationY(0).translationX(0).scaleX(1f).scaleY(1f).setDuration(280).setInterpolator(new OvershootInterpolator(1.05f)).start();
+        v.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f).setDuration(320).setInterpolator(new DecelerateInterpolator(1.6f)).start();
     }
     private void setReaction(Item it, String r) {
         it.reac = r; save();
@@ -291,7 +325,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
 
     /** Menú al dejar presionado: reacciones + acciones. */
     private void bubbleMenu(View anchor, Item it) {
-        LinearLayout box = Ui.col(this); box.setBackground(Ui.round(0xF5221D29, Ui.dp(this, 16), Ui.dp(this, 1), 0xFF3B3046));
+        LinearLayout box = Ui.col(this); box.setBackground(Ui.round(0xF71C1526, Ui.dp(this, 20), Ui.dp(this, 1), 0x4DC9A6FF));
         box.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
         PopupWindow pw = new PopupWindow(box, -2, -2, true); pw.setElevation(14);
         if (!it.role.equals("system")) {
@@ -345,7 +379,9 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     private Item addItem(String role, String text, String via, String img, String src) {
         Item it = new Item(); it.role = role; it.text = text; it.via = via; it.t = System.currentTimeMillis(); it.img = img; it.src = src;
         if (Cfg.TEST) android.util.Log.i("KiraSay", role + ": " + (text == null ? "" : text.replace("\n", " ⏎ ")) + (img != null ? " [foto]" : "") + (via != null && role.equals("assistant") ? "   ‹" + via + "›" : ""));
+        long prevT = items.isEmpty() ? 0 : items.get(items.size() - 1).t;
         items.add(it); while (items.size() > 400) items.remove(0);
+        if (prevT == 0 || !dayKey(prevT).equals(dayKey(it.t))) list.addView(dayChip(dayLabel(it.t)));   // 1.7
         View v = bubble(it); list.addView(v); v.post(() -> animateIn(v, role.equals("user"))); scrollDown(); save(); return it;
     }
 
@@ -655,7 +691,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     // ================= emojis =================
     private void emojis(View anchor) {
         String[] e = {"😈","💜","🖤","😏","😂","🤣","😍","🥵","🔥","💀","👀","😘","🙈","✨","😭","🥺","😒","🙄","👻","🎮","🍕","💋","😜","🤭","👍","🙏","😎","💯"};
-        LinearLayout box = Ui.col(this); box.setBackground(Ui.round(0xF2241F2B, Ui.dp(this, 14))); box.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
+        LinearLayout box = Ui.col(this); box.setBackground(Ui.round(0xF71C1526, Ui.dp(this, 20), Ui.dp(this, 1), 0x4DC9A6FF)); box.setPadding(Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6), Ui.dp(this, 6));
         GridLayout g = new GridLayout(this); g.setColumnCount(7);
         PopupWindow pw = new PopupWindow(box, -2, -2, true);
         for (String s : e) { TextView t = Ui.text(this, s, 26, Color.WHITE); t.setPadding(Ui.dp(this, 7), Ui.dp(this, 5), Ui.dp(this, 7), Ui.dp(this, 5));

@@ -69,6 +69,13 @@ public class Stage extends FrameLayout implements TextureView.SurfaceTextureList
     // ---------- video ----------
     @Override public void onSurfaceTextureAvailable(SurfaceTexture st, int w, int h) { surface = new Surface(st); startVideo(); }
     @Override public void onSurfaceTextureSizeChanged(SurfaceTexture st, int w, int h) { fit(); }
+    /** 1.7: con el teclado abierto la ventana se encoge; el fondo conserva su alto completo para que el video no se reencuadre ni se trabe. */
+    private int fullH;
+    @Override protected void onMeasure(int wm, int hm) {
+        int h = MeasureSpec.getSize(hm);
+        if (h > fullH) fullH = h;
+        super.onMeasure(wm, fullH > 0 ? MeasureSpec.makeMeasureSpec(fullH, MeasureSpec.EXACTLY) : hm);
+    }
     @Override public boolean onSurfaceTextureDestroyed(SurfaceTexture st) { stopVideo(); if (surface != null) surface.release(); surface = null; return true; }
     @Override public void onSurfaceTextureUpdated(SurfaceTexture st) { }
 
@@ -103,6 +110,8 @@ public class Stage extends FrameLayout implements TextureView.SurfaceTextureList
     public void setMood(String id) { fx.glow = moodGlow(id); fx.rebuild = true; fx.invalidate(); }
     public void setAnimate(boolean a) { animate = a; if (a) startVideo(); else pauseVideo(); if (!a) tv.animate().alpha(0f).setDuration(250).start(); }
     public void setRunning(boolean r) { running = r; if (r) startVideo(); else pauseVideo(); fx.invalidate(); }
+    /** 1.7: pausa el video cuando la app no se ve (ahorra batería). */
+    @Override protected void onWindowVisibilityChanged(int v) { super.onWindowVisibilityChanged(v); if (v != VISIBLE) pauseVideo(); else if (running) startVideo(); }
     public void release() { stopVideo(); }
     /** Lluvia de emojis (reacciones, besos, abrazos…). */
     public void burst(String emoji, int n) { fx.burst(emoji, n); }
@@ -113,7 +122,7 @@ public class Stage extends FrameLayout implements TextureView.SurfaceTextureList
     static final class Fx extends View {
         private static final class P { float x, y, vx, vy, r, life, age; String emoji; }
         private final List<P> bursts = new ArrayList<>(); private final Random rnd = new Random();
-        private final Paint pEmoji = new Paint(Paint.ANTI_ALIAS_FLAG), pVig = new Paint(), pGlow = new Paint();
+        private final Paint pEmoji = new Paint(Paint.ANTI_ALIAS_FLAG), pVig = new Paint(), pGlow = new Paint(), pBottom = new Paint(), pTop = new Paint();   // 1.7
         int glow = 0x26A040FF; boolean rebuild = true; private long last;
         Fx(Context c) { super(c); }
         @Override protected void onSizeChanged(int w, int h, int ow, int oh) { rebuild = true; }
@@ -132,11 +141,15 @@ public class Stage extends FrameLayout implements TextureView.SurfaceTextureList
             int w = getWidth(), h = getHeight();
             if (rebuild) {
                 rebuild = false;
-                pVig.setShader(new RadialGradient(w / 2f, h * 0.42f, Math.max(w, h) * 0.75f, new int[]{0x00000000, 0x00000000, 0xA0000000}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+                pVig.setShader(new RadialGradient(w / 2f, h * 0.40f, Math.max(w, h) * 0.78f, new int[]{0x00000000, 0x00000000, 0x8C05020A}, new float[]{0f, 0.58f, 1f}, Shader.TileMode.CLAMP));
+                pBottom.setShader(new android.graphics.LinearGradient(0, h * 0.42f, 0, h, new int[]{0x00000000, 0x730A0610, 0xD90A0610}, new float[]{0f, 0.55f, 1f}, Shader.TileMode.CLAMP));
+                pTop.setShader(new android.graphics.LinearGradient(0, 0, 0, h * 0.16f, 0x990A0610, 0x00000000, Shader.TileMode.CLAMP));
                 pGlow.setShader(new RadialGradient(w / 2f, h * 0.30f, Math.max(w, h) * 0.6f, new int[]{glow, glow & 0x00FFFFFF}, new float[]{0f, 1f}, Shader.TileMode.CLAMP));
             }
             c.drawRect(0, 0, w, h, pGlow);
             c.drawRect(0, 0, w, h, pVig);
+            c.drawRect(0, 0, w, h, pBottom);
+            c.drawRect(0, 0, w, h * 0.16f, pTop);
             long now = SystemClock.uptimeMillis(); float dt = last == 0 ? 0.033f : Math.min(0.1f, (now - last) / 1000f); last = now;
             for (int i = bursts.size() - 1; i >= 0; i--) {
                 P p = bursts.get(i); p.age += dt; if (p.age < 0) continue;

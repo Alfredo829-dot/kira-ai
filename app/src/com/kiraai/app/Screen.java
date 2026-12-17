@@ -14,10 +14,10 @@ import android.widget.TextView;
 public abstract class Screen extends Activity {
     protected LinearLayout body;
     protected LinearLayout setup(String title) {
-        getWindow().setStatusBarColor(0xFF17151B); getWindow().setNavigationBarColor(0xFF17151B);
+        getWindow().setStatusBarColor(0xFF140E1C); getWindow().setNavigationBarColor(0xFF0C0810);
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
-        LinearLayout outer = Ui.col(this); outer.setBackgroundColor(0xFF120E16);
-        LinearLayout bar = Ui.row(this); bar.setBackgroundColor(0xFF1D1B21); bar.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 12), 0);
+        LinearLayout outer = Ui.col(this); outer.setBackgroundColor(0xFF0C0810);   // 1.7
+        LinearLayout bar = Ui.row(this); bar.setBackgroundColor(0xFF140E1C); bar.setPadding(Ui.dp(this, 4), 0, Ui.dp(this, 12), 0);
         TextView back = Ui.text(this, "←", 24, Color.WHITE); back.setPadding(Ui.dp(this, 14), Ui.dp(this, 10), Ui.dp(this, 14), Ui.dp(this, 10)); back.setOnClickListener(v -> finish());
         TextView t = Ui.text(this, title, 19, Color.WHITE); t.setTypeface(Typeface.DEFAULT_BOLD);
         bar.addView(back); bar.addView(t);

@@ -25,7 +25,8 @@ public final class Ui {
     public static TextView title(Context c, String s) { TextView t = text(c, s, 18, TEXT); t.setTypeface(Typeface.DEFAULT_BOLD); t.setPadding(0, dp(c, 18), 0, dp(c, 6)); return t; }
     public static Button button(Context c, String s, int color) {
         Button b = new Button(c); b.setText(s); b.setAllCaps(false); b.setTextColor(Color.WHITE); b.setTextSize(15);
-        ripple(b, color, dp(c, 12)); b.setPadding(dp(c, 14), dp(c, 10), dp(c, 14), dp(c, 10)); b.setMinHeight(dp(c, 46));
+        ripple(b, color, dp(c, 16)); b.setPadding(dp(c, 16), dp(c, 10), dp(c, 16), dp(c, 10)); b.setMinHeight(dp(c, 48));   // 1.7
+        b.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         return b;
     }
     public static LinearLayout.LayoutParams lp(int w, int h) { return new LinearLayout.LayoutParams(w, h); }
