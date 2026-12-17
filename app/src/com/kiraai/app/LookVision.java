@@ -18,8 +18,9 @@ final class LookVision {
     static final String MINOR = "MENOR";
     static final String PROMPT = "Describe en español, en 2 a 4 frases cortas, cómo se ve la persona de esta foto: pelo, ojos si se ven, ropa, accesorios, tatuajes, estilo y vibra. "
         + "No menciones edad, etnia, raza, tono de piel, complexión ni otros rasgos sensibles. No inventes lo que no se ve. Responde solo con la descripción, sin introducciones. "
-        + "Si la persona parece menor de 21 años, responde únicamente: MENOR";
+        + "Al final, en un renglón aparte, escribe exactamente MENOR: SI o MENOR: NO. MENOR: SI solo si en la imagen sale claramente una niña, un niño o un adolescente evidente. Una persona adulta joven, una cara aniñada, maquillaje, estatura baja o un estilo kawaii o alternativo cuentan como MENOR: NO. Si hay duda, responde MENOR: NO, salvo que haya señales claras de niñez (uniforme escolar infantil, cuerpo de niño o niña, juguetes infantiles). Si no sale ninguna persona, responde MENOR: NO.";
 
+    static final java.util.regex.Pattern MENOR_FIELD = java.util.regex.Pattern.compile("(?im)\\**\\s*MENOR\\s*:\\s*\\**\\s*(S[IÍ]|NO)\\b");
     static String desc(Context c) { return new Prefs(c).str("look_desc", "").trim(); }
     static void setDesc(Context c, String t) { new Prefs(c).put("look_desc", t == null ? "" : t.trim()); }
 
@@ -54,7 +55,13 @@ final class LookVision {
         t = t.replaceAll("(?s)<think>.*?</think>", "").replaceAll("^[\"“\\s]+|[\"”\\s]+$", "").trim();
         if (t.isEmpty()) return null;
         String u = t.toUpperCase();
-        if (u.startsWith("MENOR") || u.contains("MENOR DE EDAD") || Ai.minorSignal(t)) return MINOR;
+        // 1.7.5: solo cuenta el campo estructurado MENOR: SI; nunca se buscan palabras en la descripción libre
+        java.util.regex.Matcher mm = MENOR_FIELD.matcher(t);
+        boolean minor = false, found = false;
+        while (mm.find()) { found = true; minor = mm.group(1).equalsIgnoreCase("SI") || mm.group(1).equalsIgnoreCase("SÍ"); }
+        if (found) t = MENOR_FIELD.matcher(t).replaceAll("").trim();
+        if (minor) return MINOR;
+        if (t.isEmpty()) return null;
         return t.length() > 600 ? t.substring(0, 600) : t;
     }
     static String gemini(String key, String model, String img) throws Exception {

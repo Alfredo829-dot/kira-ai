@@ -58,7 +58,7 @@ final class ChatVision {
         String img = b64(c, key); if (img == null) { out.fail = true; return out; }
         String ask = "Él te mandó esta imagen" + (caption == null || caption.isEmpty() ? "." : " y escribió: \"" + caption + "\"")
             + " Mírala y contesta como tú, sobre lo que se ve, con tu personalidad. Al final, en un renglón aparte, escribe NOTA: y una descripción muy corta (máx. 12 palabras) de lo que hay en la imagen, para acordarte después."
-            + " Si en la imagen parece salir una persona menor de edad, empieza tu respuesta con MENORENIMAGEN y no hagas ningún comentario sexual ni coqueto.";
+            + " Después de la NOTA, en un renglón aparte, escribe exactamente MENOR: SI o MENOR: NO. MENOR: SI solo si en la imagen sale claramente una niña, un niño o un adolescente evidente. Una persona adulta joven, una cara aniñada, maquillaje, estatura baja o un estilo kawaii o alternativo cuentan como MENOR: NO. Si hay duda, responde MENOR: NO, salvo que haya señales claras de niñez (uniforme escolar infantil, cuerpo de niño o niña, juguetes infantiles). Si no sale ninguna persona, responde MENOR: NO. Si es SI, no hagas ningún comentario sexual ni coqueto.";
         final String fsys = sys; final List<Ai.Msg> fh = history;
         final String fask = ask, fimg = img;
         String raw = VisionRace.run(c, withThink -> {   // 1.7.4: Gemini y Groq en paralelo
@@ -75,7 +75,12 @@ final class ChatVision {
         String note = "";
         java.util.regex.Matcher nm = java.util.regex.Pattern.compile("(?im)^\\s*NOTA\\s*:\\s*(.+)$").matcher(raw);
         if (nm.find()) { note = nm.group(1).trim(); raw = (raw.substring(0, nm.start()) + raw.substring(nm.end())).trim(); }
-        out.minor = raw.toUpperCase().contains("MENORENIMAGEN") || Ai.minorSignal(note);
+        // 1.7.5: solo cuenta el campo estructurado MENOR: SI
+        java.util.regex.Matcher mf = LookVision.MENOR_FIELD.matcher(raw);
+        boolean minor = false;
+        while (mf.find()) minor = mf.group(1).equalsIgnoreCase("SI") || mf.group(1).equalsIgnoreCase("SÍ");
+        raw = LookVision.MENOR_FIELD.matcher(raw).replaceAll("").trim();
+        out.minor = minor;
         raw = raw.replaceAll("(?i)MENORENIMAGEN[:\\s]*", "").trim();
         out.text = raw; out.note = note;
         return out;

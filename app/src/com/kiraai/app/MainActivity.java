@@ -81,6 +81,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = new Prefs(this);
+        Persona.defName(this);   // 1.7.5: decide el nombre por defecto antes de guardar nada
         getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
         getWindow().setStatusBarColor(0xFF140E1C); getWindow().setNavigationBarColor(0xFF0C0810);
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);

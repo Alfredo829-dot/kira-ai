@@ -17,9 +17,19 @@ final class Persona {
         CHIPS.put("fresa", new String[]{"fresa", "fresa"}); CHIPS.put("barrio", new String[]{"barrio", "barrio"}); }
 
     static String cleanName(String s) { s = s == null ? "" : s.replaceAll("\\s+", " ").trim(); return s.length() > NAME_MAX ? s.substring(0, NAME_MAX).trim() : s; }
-    static String name(Context c) { String n = new Prefs(c).str("k_name", "").trim(); return n.isEmpty() ? "Kira" : n; }
+    /** 1.7.5: instalaciones nuevas se llaman Cielo por defecto; las que ya existían siguen como Kira. */
+    static String defName(Context c) {
+        Prefs p = new Prefs(c); String d = p.str("k_defname", "");
+        if (d.isEmpty()) {
+            boolean old = p.raw().contains("chat") || p.raw().contains("k_name") || !p.raw().getAll().isEmpty();
+            d = old ? "Kira" : "Cielo"; p.put("k_defname", d);
+        }
+        return d;
+    }
+    static String name(Context c) { String n = new Prefs(c).str("k_name", "").trim(); return n.isEmpty() ? defName(c) : n; }
     static boolean renamed(Context c) { return !name(c).equals("Kira"); }
-    static void setName(Context c, String n) { n = cleanName(n); new Prefs(c).put("k_name", n.equalsIgnoreCase("Kira") ? "" : n); }
+    static boolean customName(Context c) { return !name(c).equals(defName(c)); }
+    static void setName(Context c, String n) { n = cleanName(n); new Prefs(c).put("k_name", n.equalsIgnoreCase(defName(c)) ? "" : n); }
     static boolean male(Context c) { return "m".equals(new Prefs(c).str("k_gen", "f")); }
     static void setMale(Context c, boolean m) { new Prefs(c).put("k_gen", m ? "m" : "f"); }
     static String pers(Context c) { return new Prefs(c).str("k_pers", "").trim(); }
@@ -63,7 +73,7 @@ final class Persona {
     /** Bloque del prompt: nombre nuevo, personalidad nueva y/o género masculino. Vacío si nada cambió. */
     static String block(Context c) {
         boolean m = male(c); String t = pers(c), ch = chips(c), n = name(c); StringBuilder s = new StringBuilder();
-        if (!n.equals("Kira")) s.append("\nTU NOMBRE AHORITA: ").append(n).append(" (él te lo cambió; antes eras Kira). Preséntate y habla de ti como ").append(n).append(".");
+        if (!n.equals("Kira")) s.append("\nTU NOMBRE AHORITA: ").append(n).append( (customName(c) ? " (él te lo cambió; antes eras Kira)" : "") + ". Preséntate y habla de ti como ").append(n).append(".");
         if (!t.isEmpty() || !ch.isEmpty()) {
             s.append("\nTU PERSONALIDAD ACTUAL (él la cambió; REEMPLAZA la forma de ser, gustos, cómo hablas y muletillas descritas arriba): ").append(t.isEmpty() ? current(c) : t);
             if (!ch.isEmpty()) s.append(" Rasgos marcados: ").append(ch.replace(",", ", ")).append(".");
