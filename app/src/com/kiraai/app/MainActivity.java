@@ -284,7 +284,15 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             b.addView(t);
         }
         if (it.src != null && !it.src.isEmpty()) {
-            TextView s = Ui.text(this, "🔗 " + it.src, 11.5f, 0xFFBFA8E0); s.setMaxWidth((int) (sw * 0.90)); b.addView(s);
+            if (it.src.contains("http")) {   // 1.8
+                for (String u : it.src.split("\\s+")) {
+                    if (!u.startsWith("http")) continue;
+                    String host = u; try { String hh = Uri.parse(u).getHost(); if (hh != null) host = hh; } catch (Exception ignored) { }
+                    TextView s = Ui.text(this, "🔗 " + host, 12.5f, 0xFF9CC7FF); s.setMaxWidth((int) (sw * 0.90)); s.setPaintFlags(s.getPaintFlags() | android.graphics.Paint.UNDERLINE_TEXT_FLAG);
+                    final String fu = u; s.setOnClickListener(v -> { try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(fu))); } catch (Exception e) { toast("No pude abrir el enlace"); } });
+                    b.addView(s);
+                }
+            } else { TextView s = Ui.text(this, "🔗 " + it.src, 11.5f, 0xFFBFA8E0); s.setMaxWidth((int) (sw * 0.90)); b.addView(s); }
         }
         String meta = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(it.t)) + (me ? " ✓✓" : "");
         TextView tm = Ui.text(this, meta, 10.5f, me ? 0xB3EDE3F7 : 0x99CFC5DA); tm.setGravity(Gravity.END);   // 1.7: hora y palomitas discretas
@@ -627,6 +635,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         m.getMenu().add(0, 8, 0, "🗑 Borrar chat");
         m.getMenu().add(0, 9, 0, "📤 Exportar conversación");
         m.getMenu().add(0, 10, 0, "📥 Importar conversación");
+        m.getMenu().add(0, 12, 0, "⏰ Recordatorios y pendientes");   // 1.8
         m.setOnMenuItemClickListener(mi -> {
             switch (mi.getItemId()) {
                 case 1: pickMood(); break;
@@ -640,6 +649,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
                 case 7: go(SettingsActivity.class); break;
                 case 9: exportDialog(); break;
                 case 10: importPick(); break;
+                case 12: go(AutoListActivity.class); break;
                 case 8: new AlertDialog.Builder(this).setMessage("¿Borrar toda la conversación?").setPositiveButton("Borrar", (d, w) -> resetChat(this)).setNegativeButton("No", null).show(); break;
             }
             return true;
@@ -922,7 +932,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         lh.append(Brain.toneText(tone, prefs.adult()));
         int luS = lastUserIndex(); String lastU = luS >= 0 && items.get(luS).text != null ? items.get(luS).text : "";
         final boolean serious = prefs.flag("serious", false);   // 1.7.3
-        final String sysBase = Brain.system(this, null, tone) + (serious ? SERIOUS : Shots.block(this, lastU, mood, false));   // 1.6: 3 a 5 ejemplos de estilo
+        final String sysBase = Brain.system(this, null, tone) + (serious ? SERIOUS : Shots.block(this, lastU, mood, false)) + Auto.promptBlock(this);   // 1.6: 3 a 5 ejemplos de estilo; 1.8
         final List<Ai.Msg> msgs = new ArrayList<>();
         int from = Math.max(0, items.size() - 24);
         for (int i = from; i < items.size(); i++) { Item it = items.get(i); if (it.role.equals("system")) { if (LookVision.isLookNote(it) && it.text != null) msgs.add(new Ai.Msg("user", "(" + it.text + ". Esta es mi apariencia actual.)")); continue; }   // 1.7.4
@@ -945,7 +955,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             String exAll = ex, lhAll = lhs; List<String> srcs = new ArrayList<>();
             if (research != null) {
                 boolean canWeb = Ai.online(this) && !prefs.flag("local_only", false);
-                String found = canWeb ? Brain.webSearch(research, srcs) : "";
+                String found = canWeb ? Brain.webSearch(this, research, srcs) : "";
                 exAll += found.isEmpty() ? "\n(Buscaste \"" + research + "\" en internet y no salió nada claro o no hay conexión: dilo honesto y natural, y da lo que sepas sin inventar datos.)"
                         : "\nINVESTIGASTE \"" + research + "\" EN INTERNET. Datos encontrados (úsalos, no inventes nada fuera de esto). Cuéntalo como Kira: " + sp.research + "\n" + found;
                 lhAll += found.isEmpty() ? "\n(No pudiste buscar en internet: dilo natural y da lo que sepas sin inventar datos.)" : "\nBuscaste \"" + research + "\". Datos (no inventes fuera de esto): " + (found.length() > 900 ? found.substring(0, 900) : found) + "\nCuéntalo corto: " + sp.research;
@@ -955,7 +965,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             Ai.Result r = null; String err = null;
             try { r = Ai.complete(this, sysBase + exAll, msgs, o); }
             catch (Ai.ProvErr e) { err = e.getMessage(); }
-            final Ai.Result fr = r; final String fe = err; final String src = srcs.isEmpty() ? null : host(srcs);
+            final Ai.Result fr = r; final String fe = err; final String src = srcs.isEmpty() ? null : android.text.TextUtils.join(" ", srcs.subList(0, Math.min(3, srcs.size())));   // 1.8
             long wait = Math.max(0, 500 - (System.currentTimeMillis() - started));
             if (fr != null && !Cfg.DEMO) { final android.content.Context app = getApplicationContext(); new Thread(() -> Recall.maybeUpdate(app, false)).start(); }   // 1.6
             h.postDelayed(() -> {
@@ -994,7 +1004,8 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     /** Entrega la respuesta como varios mensajitos con "escribiendo…" entre ellos, y reacciones. */
     private void deliver(Ai.Result fr, Item lastUser, String src) {
         clearLive(); final String mood = Humano.eff(prefs);
-        String text = fr.text.replaceAll("(?s)\\n?ACCIONES:.*$", "");
+        String[] aref = {fr.text}; final String autoNote = Auto.run(this, aref);   // 1.8
+        String text = aref[0].replaceAll("(?s)\\n?ACCIONES:.*$", "");
         Matcher rm = REAC.matcher(text);
         String reac = null; if (rm.find()) { reac = rm.group(1).trim(); text = text.substring(rm.end()); }
         text = text.replaceAll("\\[(reac|sticker):[^\\]]*\\]", "").trim();
@@ -1018,6 +1029,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         }
         text = prefs.flag("serious", false) ? text.trim() : Humano.polish(text, mood, curKeepQ, curCapMul);   // 1.7.3: en serio no se recorta ni se le quitan listas
         text = Persona.reply(this, text);   // 1.6: masculino si es hombre
+        if (!autoNote.isEmpty()) text = (text + "\n" + autoNote.trim()).trim();
         if (reac == null && rnd.nextInt(9) == 0) reac = Humano.spec(mood).reac;
         if (text.isEmpty() && fotoTag == null) text = "jaja";
         if (lastUser != null && reac == null && !tone.equals("neutral") && rnd.nextInt(4) == 0) reac = tone.equals("caliente") ? "🔥" : tone.equals("tierno") ? "❤️" : tone.equals("jugueton") ? "😂" : null;
@@ -1060,5 +1072,15 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         }
         if (out.size() > 4) { List<String> m = new ArrayList<>(out.subList(0, 3)); m.add(String.join("\n\n", out.subList(3, out.size()))); return m; }
         return out;
+    }
+
+    /** 1.8: pide notificaciones la primera vez que se guarda un recordatorio. */
+    void askNotifPermission() {
+        if (Build.VERSION.SDK_INT >= 33 && !Auto.notifAllowed(this)) { try { requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 818); } catch (Exception ignored) { } }
+    }
+
+    @Override public void onRequestPermissionsResult(int rq, String[] p, int[] res) {
+        super.onRequestPermissionsResult(rq, p, res);
+        if (rq == 818 && (res.length == 0 || res[0] != android.content.pm.PackageManager.PERMISSION_GRANTED)) toast("Sin permiso de notificaciones no te puedo avisar los recordatorios");
     }
 }

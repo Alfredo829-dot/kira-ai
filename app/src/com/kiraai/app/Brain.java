@@ -6,6 +6,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.net.URLEncoder;
+import java.net.URLDecoder;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.HashMap;
@@ -328,8 +329,68 @@ public final class Brain {
         String q = m.group(1).replaceAll("^(?i)(qu[eé]|que)\\s+(es|son)\\s+", "").replaceAll("^(?i)(es|son|fue|era)\\s+", "").replaceAll("[¿?¡!.]+", " ").trim();
         return q.length() >= 2 ? q : null;
     }
-    /** Wikipedia (es, luego en) + DuckDuckGo, sin llaves. Devuelve texto para el prompt y fuentes. */
-    public static String webSearch(String q, List<String> sources) {
+    /** 1.8: primero Groq compound (busca en la web solo); si no, DuckDuckGo HTML; al final lo de antes (Wikipedia/DDG). */
+    public static String webSearch(Context ctx, String q, List<String> sources) {
+        try {
+            List<String> keys = new Prefs(ctx).groqKeys();
+            for (int i = 0; i < keys.size() && i < 4; i++) {
+                String k = Ai.nextKey("groq", keys); if (k == null) break;
+                for (String model : new String[]{"groq/compound", "groq/compound-mini"}) {
+                    try {
+                        JSONObject body = new JSONObject().put("model", model).put("temperature", 0.3).put("messages", new JSONArray()
+                            .put(new JSONObject().put("role", "system").put("content", "Busca en internet y responde en español con datos actuales y concretos. No inventes."))
+                            .put(new JSONObject().put("role", "user").put("content", q)));
+                        Map<String, String> h = new HashMap<>(); h.put("Authorization", "Bearer " + k); int[] st = {0};
+                        String r = Ai.http(Ai.GROQ + "/chat/completions", "POST", h, body.toString(), 40000, st);
+                        if (st[0] == 429 || st[0] == 401 || st[0] == 403) { Ai.cool(k); break; }
+                        if (st[0] >= 400) continue;
+                        JSONObject msg = new JSONObject(r).getJSONArray("choices").getJSONObject(0).getJSONObject("message");
+                        String t = msg.optString("content", "").trim();
+                        JSONArray tools = msg.optJSONArray("executed_tools");
+                        if (tools != null) for (int j = 0; j < tools.length(); j++) {
+                            JSONObject to = tools.getJSONObject(j);
+                            JSONArray sr = to.optJSONArray("search_results") ;
+                            if (sr == null && to.optJSONObject("search_results") != null) sr = to.optJSONObject("search_results").optJSONArray("results");
+                            if (sr != null) for (int z = 0; z < sr.length() && sources.size() < 3; z++) { String u = sr.getJSONObject(z).optString("url"); if (u.startsWith("http") && !sources.contains(u)) sources.add(u); }
+                            String out = to.optString("output", "");
+                            java.util.regex.Matcher um = java.util.regex.Pattern.compile("https?://\\S+").matcher(out);
+                            while (um.find() && sources.size() < 3) { String u = um.group().replaceAll("[.,;]+$", ""); if (!sources.contains(u)) sources.add(u); }
+                        }
+                        if (!t.isEmpty()) return t.length() > 3000 ? t.substring(0, 3000) : t;
+                    } catch (Exception ignored) { }
+                }
+            }
+        } catch (Exception ignored) { }
+        String ddg = ddgHtml(q, sources);
+        if (!ddg.isEmpty()) return ddg;
+        return webSearchLegacy(q, sources);
+    }
+    /** DuckDuckGo HTML: títulos, enlaces y fragmentos. */
+    static String ddgHtml(String q, List<String> sources) {
+        try {
+            Map<String, String> h = new HashMap<>(); h.put("User-Agent", "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"); int[] st = {0};
+            String r = Ai.http("https://html.duckduckgo.com/html/?q=" + URLEncoder.encode(q, "UTF-8") + "&kl=mx-es", "GET", h, null, 12000, st);
+            if (st[0] >= 400) return "";
+            StringBuilder sb = new StringBuilder();
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("class=\"result__a\" href=\"([^\"]+)\"[^>]*>(.*?)</a>.*?class=\"result__snippet\"[^>]*>(.*?)</a>", java.util.regex.Pattern.DOTALL).matcher(r);
+            int n = 0;
+            while (m.find() && n < 5) {
+                String u = m.group(1).replace("&amp;", "&");
+                int ud = u.indexOf("uddg="); if (ud >= 0) { u = u.substring(ud + 5); int e = u.indexOf('&'); if (e > 0) u = u.substring(0, e); u = URLDecoder.decode(u, "UTF-8"); }
+                if (u.startsWith("//")) u = "https:" + u;
+                String title = unhtml(m.group(2)), sn = unhtml(m.group(3));
+                sb.append("• ").append(title).append(": ").append(sn).append(" (").append(u).append(")\n");
+                if (u.startsWith("http") && sources.size() < 3 && !sources.contains(u)) sources.add(u);
+                n++;
+            }
+            return sb.toString();
+        } catch (Exception e) { return ""; }
+    }
+    static String unhtml(String s) {
+        s = s.replaceAll("<[^>]+>", "");
+        return s.replace("&amp;", "&").replace("&quot;", "\"").replace("&#x27;", "'").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ").trim();
+    }
+    public static String webSearchLegacy(String q, List<String> sources) {
         StringBuilder sb = new StringBuilder(); int[] st = {0}; Map<String, String> h = new HashMap<>();
         try {
             String r = Ai.http("https://api.duckduckgo.com/?q=" + URLEncoder.encode(q, "UTF-8") + "&format=json&no_html=1&skip_disambig=1&t=kiraai", "GET", h, null, 9000, st);
