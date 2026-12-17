@@ -37,9 +37,12 @@ public final class Memories {
     }
     public static void delete(Context c, String id) { List<Mem> l = list(c); for (int i = l.size() - 1; i >= 0; i--) if (l.get(i).id.equals(id)) l.remove(i); store(c, l); }
     public static void clear(Context c) { store(c, new ArrayList<Mem>()); }
+    /** 1.8.2 */
+    public static final String HEAD = "MEMORIA QUE ÉL GUARDÓ (datos reales que Alfredo escribió en tu memoria; DEBES recordarlos, conocerlos y usarlos con naturalidad cuando vengan al caso. Si él habla de algo que está aquí, NUNCA digas que no sabes de qué te habla ni que no lo recuerdas. No digas que tienes una lista):";
+
     public static String promptText(Context c) {
         List<Mem> l = list(c); if (l.isEmpty()) return "";
-        StringBuilder sb = new StringBuilder("\nCosas que él te pidió que recuerdes (úsalas natural, solo si vienen al caso; no digas que tienes una lista):\n");
+        StringBuilder sb = new StringBuilder("\n" + HEAD + "\n");
         for (Mem m : l) sb.append("- ").append(m.content).append('\n');
         return sb.toString();
     }

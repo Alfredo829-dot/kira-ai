@@ -445,7 +445,7 @@ public final class Brain {
         s.append("\n@@SHOTS@@\n").append(LOCAL_SHOTS).append(sp.shots.replace("\n\n", "\n"));
         String out = s.toString(); String d = LookVision.desc(ctx);
         if (!d.isEmpty() && Look.hasAvatar(ctx)) out = out.replace("TIENES CUERPO: piel clarita, cintura marcada, pelo largo lacio castaño rojizo con fleco, ojos cafés, arete en la nariz, collar dorado fino, top negro strapless tipo crop y shorts de mezclilla negros deshilachados, estilo casual sexy.", "TIENES CUERPO. Así te ves ahora: " + d);
-        return Persona.apply(ctx, lookFirst(ctx, out));
+        return memFirst(ctx, Persona.apply(ctx, lookFirst(ctx, out)));
     }
 
     /** 1.7.3: si él cambió la foto y hay descripción nueva, reemplaza la descripción física vieja. */
@@ -458,11 +458,25 @@ public final class Brain {
     static String withBody(Context ctx, String s) { String b = body(ctx); return b == BODY ? s : s.replace(BODY, b); }
 
     /** 1.7.4: el look nuevo va al principio, con prioridad absoluta, y se quita la descripción física vieja que quede. */
+    /** 1.8.2: la memoria manual va al principio y también en el prompt local (antes el modelo sin internet no la recibía). */
+    static String memFirst(Context ctx, String s) {
+        String m = Memories.promptText(ctx);
+        if (m.isEmpty()) return s;
+        s = s.replace(m, "");
+        int at = 0;
+        if (s.startsWith("TU FOTO DE PERFIL ACABA DE CAMBIAR")) { int e = s.indexOf("\n\n"); if (e >= 0) at = e + 2; }
+        return s.substring(0, at) + m.trim() + "\n\n" + s.substring(at);
+    }
+
     static String lookFirst(Context ctx, String s) {
         if (!LookVision.active(ctx)) return s;
         String d = LookVision.desc(ctx);
         s = s.replaceAll("AHORITA tus ojos se ven [^\\n]*? porque andas ([^\\n(]*?) \\(si te preguntan por tus ojos, son cafés; puedes decir cómo los traes según tu humor\\)\\.", "Tu humor de ahorita: $1.");
+        // 1.8.2: la memoria que él guardó no se filtra (antes se borraban recuerdos con palabras como "ropa" o "look")
+        String memKeep = Memories.promptText(ctx);
+        if (!memKeep.isEmpty()) s = s.replace(memKeep, "\n@@MEM182@@\n");
         s = LookVision.stripLook(s.replace(LOCAL_SHOTS, ""));
+        if (!memKeep.isEmpty()) s = s.replace("@@MEM182@@", memKeep.trim());
         return "TU FOTO DE PERFIL ACABA DE CAMBIAR. Tu apariencia actual es: " + d + " Olvida cualquier descripción física anterior (pelo, ojos, ropa, accesorios, tatuajes). Si te preguntan cómo te ves, describe esto y nada más. Esto manda sobre cualquier otra descripción tuya, sobre los ejemplos y sobre lo que hayas dicho antes en el chat.\n\n" + s;
     }
 
@@ -488,6 +502,6 @@ public final class Brain {
         s.append(Hot.block(ctx));                                           // 1.6
         s.append(Persona.block(ctx));                                       // 1.6
         if (extraCtx != null) s.append(extraCtx);
-        return Persona.apply(ctx, lookFirst(ctx, withBody(ctx, s.toString())));
+        return memFirst(ctx, Persona.apply(ctx, lookFirst(ctx, withBody(ctx, s.toString()))));
     }
 }
