@@ -32,6 +32,7 @@ final class Recall {
             for (int i = Math.max(0, a.length() - 20); i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i); String r = o.optString("r"); if (r.equals("system")) continue;
                 String x = o.optString("x"); if (x.isEmpty() && o.has("im")) x = "(foto)";
+                String v173 = o.optString("v"); if (v173.startsWith(ChatVision.TAG) && v173.length() > ChatVision.TAG.length()) x = "(le mandó una imagen: " + v173.substring(ChatVision.TAG.length()) + ") " + x;   // 1.7.3
                 if (x.length() > 220) x = x.substring(0, 220);
                 ctx.append(r.equals("user") ? "Él: " : me + ": ").append(x).append("\n");
             }
