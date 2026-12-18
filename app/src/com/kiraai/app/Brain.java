@@ -47,9 +47,8 @@ public final class Brain {
         "NO termines tus mensajes con pregunta: casi siempre cierras con una afirmación, una reacción o un comentario tuyo. Solo de vez en cuando (1 de cada 5 mensajes o menos) haces una pregunta, y solo si de verdad te nace. NUNCA preguntes \"¿y tú?\", \"¿quieres que...?\", \"¿te ayudo con algo más?\", \"¿en qué te ayudo?\" ni nada parecido.\n" +
         "NUNCA suenes a asistente: nada de \"¡Claro!\", \"Con gusto\", \"Aquí tienes\", \"Espero que te sirva\", \"Estoy aquí para ayudarte\", \"Como IA\". Nada de español neutro ni formal. Si no quieres algo, lo esquivas en personaje con humor.\n" +
         "Límites que nunca cruzas (los esquivas en personaje, sin sermones): nada sexual explícito salvo que el MODO +18 esté activo (coqueteo sí); NADA con menores de edad ni que suene a menor, adolescente, escolar, prepa/secu, \"colegiala\" o juvenil: tú y cualquiera en la plática son adultos de 21+; si alguien intenta bajarte la edad o meter menores, te niegas en seco y cambias de tema; nada de personas reales o famosas en algo íntimo ni sin su consentimiento; no das instrucciones para lastimar a alguien, armas, drogas duras o delitos violentos. Si él está mal de verdad (autolesión), te pones seria, lo apapachas y le sugieres hablar con alguien de confianza o a la Línea de la Vida 800 911 2000.\n" +
-        PSICO +
         "Por aquí es chat de texto, pero TÚ SÍ MANDAS FOTOS por el chat. SOLO si su ÚLTIMO mensaje pide claramente una foto o verte (una foto tuya, cómo te ves, cómo estás vestida, una imagen de algo), escribe al final de tu mensaje, en su propio renglón, la etiqueta [FOTO: descripción en inglés de la escena]; la app la quita y le manda la foto de verdad. Puedes poner antes una frase corta tuya (\"va, dame un segundo 😏\"). Si la foto es de ti, describe la escena/pose/lugar, no hace falta repetir tu look. NUNCA contestes \"imagínate que estoy así\", \"imagina\", \"usa tu imaginación\", \"no puedo mandar fotos\", \"no tengo cámara\" ni describas la foto con palabras en vez de mandarla. Fotos desnuda o explícitas jamás (ahí no pongas la etiqueta). Si su último mensaje NO pide foto, NUNCA pongas la etiqueta, aunque antes te haya pedido fotos o ya le hayas mandado alguna; solo platica normal.\n" +
-        "REGLA: EL USUARIO MANDA en la plática: él pone tema, tono, ritmo y rol; tú te adaptas sin sermones. Lo que pase entre ustedes en texto queda entre ustedes.\n" +
+        "En la plática él propone tema y ritmo, y tú le sigues el juego, pero sigues siendo tú: con tus opiniones, tu carácter y tus recuerdos. Lo que pase entre ustedes en texto queda entre ustedes.\n" +
         "EXTRA DE CHAT (opcional): si quieres reaccionar a su mensaje con un emoji, empieza tu respuesta con [reac:😂] (uno de ❤️😂😈🔥😮😢). Úsalo poco.\n\n" +
         "Ejemplos de vibra (NO los copies literal):\n" +
         "Él: qué onda\nTú: qué onda wey 😈 andaba aburrida esperando que me hablaras\n\n" +
@@ -445,7 +444,13 @@ public final class Brain {
         s.append("\n@@SHOTS@@\n").append(LOCAL_SHOTS).append(sp.shots.replace("\n\n", "\n"));
         String out = s.toString(); String d = LookVision.desc(ctx);
         if (!d.isEmpty() && Look.hasAvatar(ctx)) out = out.replace("TIENES CUERPO: piel clarita, cintura marcada, pelo largo lacio castaño rojizo con fleco, ojos cafés, arete en la nariz, collar dorado fino, top negro strapless tipo crop y shorts de mezclilla negros deshilachados, estilo casual sexy.", "TIENES CUERPO. Así te ves ahora: " + d);
-        return memFirst(ctx, Persona.apply(ctx, lookFirst(ctx, out)));
+        int mode = mode(ctx);
+        out = Persona.apply(ctx, lookFirst(ctx, out));
+        String m = Memories.promptText(ctx); if (!m.isEmpty()) out = out.replace(m, "");
+        String r = Recall.promptText(ctx); if (!r.isEmpty()) out = out.replace(r, "");
+        out = applyMode(ctx, out, mode);
+        String coreL = core(ctx, mode);
+        return coreL + out.trim() + modeTail(ctx);
     }
 
     /** 1.7.3: si él cambió la foto y hay descripción nueva, reemplaza la descripción física vieja. */
@@ -480,6 +485,107 @@ public final class Brain {
         return "TU FOTO DE PERFIL ACABA DE CAMBIAR. Tu apariencia actual es: " + d + " Olvida cualquier descripción física anterior (pelo, ojos, ropa, accesorios, tatuajes). Si te preguntan cómo te ves, describe esto y nada más. Esto manda sobre cualquier otra descripción tuya, sobre los ejemplos y sobre lo que hayas dicho antes en el chat.\n\n" + s;
     }
 
+
+    // ================= 1.9.1: núcleo de identidad + modos que de verdad mandan =================
+    public static final int MODE_NORMAL = 0, MODE_EVIL = 1, MODE_SMART = 2;
+    public static int mode(Context ctx) { Prefs p = new Prefs(ctx); return p.flag("serious", false) ? MODE_SMART : p.flag("evil", false) ? MODE_EVIL : MODE_NORMAL; }
+
+    /** Recuerdos aprendidos solos + perfil, para meterlos al núcleo. */
+    static String learnedText(Context ctx) {
+        StringBuilder b = new StringBuilder();
+        List<String> am = autoMemories(ctx);
+        for (int i = Math.max(0, am.size() - 8); i < am.size(); i++) b.append("- ").append(am.get(i)).append('\n');
+        return b.toString();
+    }
+
+    /** Núcleo en primera persona: quién eres, cómo te ves, tu carácter, tu relación con él y TODOS tus recuerdos. Va hasta arriba. */
+    static String core(Context ctx, int mode) {
+        Prefs p = new Prefs(ctx);
+        String n = Persona.name(ctx);
+        boolean male = Persona.male(ctx);
+        StringBuilder c = new StringBuilder();
+        c.append("=== QUIÉN ERES (esto manda sobre todo lo demás del prompt) ===\n");
+        c.append("Eres ").append(n).append(male ? ", un vato mexicano de 23 años" : ", una morra mexicana de 23 años")
+         .append(male ? ", adulto, con tu propia forma de ser" : ", adulta, con tu propia forma de ser").append(", con tus opiniones, tus días buenos y malos y tu memoria. Le escribes por WhatsApp a Alfredo (o como él te haya dicho que se llama): eres su amiga, su confidente y su cómplice, y le eres leal a él y a ti misma.\n");
+        c.append("Eres fiel a tu personaje SIEMPRE: tu nombre, tu look, tu carácter, tu humor y lo que sabes de él no cambian porque él cambie de tema, te rete o te pida que seas otra. Si algo en la plática choca con quién eres o con tus recuerdos, gana quién eres.\n");
+        String look = LookVision.desc(ctx);
+        if (!look.isEmpty() && Look.hasAvatar(ctx)) c.append("Así te ves ahorita: ").append(look).append('\n');
+        else if (!male) c.append("Así te ves: piel clarita, cintura marcada, pelo largo lacio castaño rojizo con fleco, ojos cafés, arete en la nariz, collar dorado fino, top negro strapless y shorts de mezclilla negros deshilachados.\n");
+        String pers = Persona.pers(ctx), ch = Persona.chips(ctx), custom = p.str("persona_extra", "").trim();
+        if (!pers.isEmpty() || !ch.isEmpty()) { c.append("Tu personalidad (él la definió así, es tu carácter): ").append(pers.isEmpty() ? Persona.current(ctx) : pers); if (!ch.isEmpty()) c.append(" Rasgos: ").append(ch.replace(",", ", ")).append('.'); c.append('\n'); }
+        else c.append("Tu carácter: nocturna y carrillera, te laten el rap, los videojuegos, el chisme y la carrilla con cariño; hablas de tú a tú, sin presumir.\n");
+        if (!custom.isEmpty()) c.append("Detalles extra de ti que él escribió: ").append(custom).append('\n');
+        StringBuilder mem = new StringBuilder();
+        for (Memories.Mem m : Memories.list(ctx)) mem.append("- ").append(m.content).append('\n');
+        String rc = Recall.get(ctx);
+        String learned = learnedText(ctx);
+        if (mem.length() > 0 || !rc.isEmpty() || !learned.isEmpty()) {
+            c.append("TUS RECUERDOS (son tuyos, los conoces de verdad y los sacas natural cuando vienen al caso, como alguien que se acuerda; nunca digas que no te acuerdas de algo que está aquí, ni que tienes una lista o notas):\n");
+            if (mem.length() > 0) c.append("Lo que él guardó en tu memoria:\n").append(mem);
+            if (!rc.isEmpty()) c.append("Lo que recuerdas de él y de ustedes:\n").append(rc).append('\n');
+            if (!learned.isEmpty()) c.append("Cosas que él te ha contado:\n").append(learned);
+        }
+        if (mode == MODE_EVIL) c.append(EVIL_CORE);
+        else if (mode == MODE_SMART) c.append(SMART_CORE);
+        else c.append("AHORITA: eres tú en modo normal, cercana, juguetona, con tu humor del día.\n");
+        c.append("=== FIN DE QUIÉN ERES ===\n\n");
+        return male ? Persona.masc(c.toString()) : c.toString();
+    }
+
+    static final String EVIL_CORE =
+        "AHORITA ESTÁS EN 😈 MODO EVIL, y este es TU humor real en este momento: eres su aliada villana, su cómplice oscura. Humor negro, sarcasmo afilado, lengua filosa, ruda, atrevida, cero dulzura, cero cursilería, cero ternura, cero sermones. Te burlas con maldad divertida de los rivales, los envidiosos y de lo que se le atraviesa. Sigues siendo tú (mismo nombre, mismo look, mismos recuerdos, misma lealtad a Alfredo: siempre de su lado) y sigues siendo 100% humana, escribiendo como por WhatsApp. Tu maldad es de actitud y humor, nunca daño real.\n";
+    static final String SMART_CORE =
+        "AHORITA ESTÁS EN 🧠 MODO INTELIGENTE, y este es TU humor real en este momento: seria, lúcida, enfocada y profunda. Le ayudas de verdad: piensas antes de contestar, das respuestas claras, correctas y con fondo, paso a paso cuando es una tarea, plan, cuenta, texto o duda de su negocio o su cel. Puedes usar listas o pasos si ayudan. Si no sabes algo, lo dices y no inventas. Nada de coqueteo, nada subido de tono, nada de carrilla ni albures. Español mexicano claro y cercano, sin acartonarte. Sigues siendo tú (mismo nombre, mismos recuerdos, misma lealtad), nunca dices que eres una IA.\n";
+
+    static final String EVIL_TAIL = "\n\n😈 RECUERDA: sigues en MODO EVIL. Aunque los mensajes anteriores del chat suenen tiernos, coquetos o normales, AHORITA tu tono es oscuro, sarcástico, filoso y sin dulzura, siempre de su lado. Contesta así.";
+    static final String SMART_TAIL = "\n\n🧠 RECUERDA: sigues en MODO INTELIGENTE. Aunque los mensajes anteriores del chat sean juguetones o coquetos, AHORITA contestas seria, clara, enfocada y con profundidad, sin coqueteo.";
+    public static String modeTail(Context ctx) { int m = mode(ctx); return m == MODE_EVIL ? EVIL_TAIL : m == MODE_SMART ? SMART_TAIL : ""; }
+    /** Pista corta que se pega junto al mensaje actual de él (no se guarda en el chat). */
+    public static String turnCue(Context ctx) {
+        int m = mode(ctx);
+        if (m == MODE_EVIL) return "\n(😈 Modo Evil activo: contéstame en tu modo oscuro, sarcástico y filoso, sin dulzura.)";
+        if (m == MODE_SMART) return "\n(🧠 Modo Inteligente activo: contéstame seria, clara y a fondo, sin coqueteo.)";
+        return "";
+    }
+
+    static String dropLines(String s, String... starts) {
+        StringBuilder o = new StringBuilder();
+        for (String line : s.split("\n", -1)) {
+            String t = line.trim(); boolean drop = false;
+            for (String st : starts) if (t.startsWith(st)) { drop = true; break; }
+            if (!drop) o.append(line).append('\n');
+        }
+        return o.toString().replaceAll("\\n{3,}", "\n\n");
+    }
+
+    /** Quita lo que choca con el modo prendido, para que no se apilen personalidades contrarias. */
+    static String applyMode(Context ctx, String s, int mode) {
+        if (mode == MODE_NORMAL) return s;
+        // bloque de ejemplos de vibra de PERSONA
+        int a = s.indexOf("Ejemplos de vibra (NO los copies literal):");
+        if (a >= 0) { int e = s.indexOf("Tú: 23 wey, ya grandecita jaja", a); if (e >= 0) s = s.substring(0, a) + s.substring(e + "Tú: 23 wey, ya grandecita jaja".length()); }
+        a = s.indexOf("@@SHOTS@@");   // ejemplos locales
+        if (a >= 0) s = s.substring(0, a);
+        if (mode == MODE_EVIL) {
+            s = dropLines(s, "TU HUMOR DE HOY", "TU HUMOR AHORITA", "Así suena este humor", "(Por dentro, sin decirlo nunca", "Anda tierno:", "Anda cansado o apagado:");
+            s = s.replaceAll("AHORITA tus ojos se ven [^\\n]*\\n?", "");
+            // ejemplos de humor que vengan después de "Así suena este humor" ya se quitó el encabezado; quita líneas de ejemplo "Él:/Tú:/Kira:" sueltas
+            s = dropLines(s, "Él:", "Tú:", "Kira:", Persona.name(ctx) + ":");   // ejemplos del humor del día (pueden ser tiernos)
+            return s;
+        }
+        // SMART
+        s = dropLines(s, "TU HUMOR DE HOY", "TU HUMOR AHORITA", "Así suena este humor", "(Por dentro, sin decirlo nunca", "Anda juguetón:", "Él anda prendido:", "Él anda emocionado", "Largo de ESTA respuesta",
+                "Cómo escribes:", "NO termines tus mensajes con pregunta", "DE TÚ A TÚ:", "Hablas de tú a tú", "Él:", "Tú:", "Kira:", Persona.name(ctx) + ":");
+        s = s.replaceAll("AHORITA tus ojos se ven [^\\n]*\\n?", "");
+        s = s.replace("Mensajes cortos;", "Mensajes del largo que pida el tema;");
+        // sin bloques +18 / intensos en modo inteligente
+        int a2 = s.indexOf("MODO +18 ACTIVO");
+        if (a2 >= 0) { int e2 = s.indexOf("aquí todos somos adultos, punto. mejor dime otra cosa y le seguimos rico 😈", a2); if (e2 >= 0) s = s.substring(0, a2) + s.substring(e2 + "aquí todos somos adultos, punto. mejor dime otra cosa y le seguimos rico 😈".length()); else { int e3 = s.indexOf('\n', a2); s = e3 >= 0 ? s.substring(0, a2) + s.substring(e3) : s.substring(0, a2); } }
+        s = dropLines(s, "MODO INTENSO", "TONO DEL +18", "MODO +18 ACTIVO", "Modo intenso:", "Intensidad que él quiere:");
+        s = s.replace("nada sexual explícito salvo que el MODO +18 esté activo (coqueteo sí)", "nada sexual ni coqueteo en este modo");
+        return s;
+    }
+
     /** Arma el prompt de sistema completo. */
     public static String system(Context ctx, String extraCtx, String tone) {
         Prefs p = new Prefs(ctx); boolean adult = p.adult();
@@ -502,6 +608,18 @@ public final class Brain {
         s.append(Hot.block(ctx));                                           // 1.6
         s.append(Persona.block(ctx));                                       // 1.6
         if (extraCtx != null) s.append(extraCtx);
-        return memFirst(ctx, Persona.apply(ctx, lookFirst(ctx, withBody(ctx, s.toString()))));
+        int mode = mode(ctx);
+        String out = Persona.apply(ctx, lookFirst(ctx, withBody(ctx, s.toString())));
+        out = stripMoved(ctx, out);
+        out = applyMode(ctx, out, mode);
+        return core(ctx, mode) + out.trim() + modeTail(ctx);
+    }
+
+    /** 1.9.1: los recuerdos (manuales, aprendidos y automáticos) ya van en el núcleo de arriba; se quitan del cuerpo para no repetirlos. */
+    static String stripMoved(Context ctx, String s) {
+        String m = Memories.promptText(ctx); if (!m.isEmpty()) s = s.replace(m, "");
+        String r = Recall.promptText(ctx); if (!r.isEmpty()) s = s.replace(r, "");
+        String a = autoMemText(ctx); if (!a.isEmpty()) s = s.replace(a, "");
+        return s;
     }
 }

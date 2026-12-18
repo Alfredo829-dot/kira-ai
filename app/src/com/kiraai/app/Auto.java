@@ -187,15 +187,10 @@ final class Auto {
 
     /** Bloque para el prompt: cómo pedir acciones y qué pendientes tiene. */
     static String promptBlock(Context c) {
+        // 1.9.1: bloque corto, al final del prompt, para que no le quite peso a tu forma de ser
         StringBuilder sb = new StringBuilder();
-        sb.append("\n\nAUTOMATIZACIONES (1.8): puedes hacer cosas reales en su cel. Si él te pide una, contesta normal y corto, y AL FINAL de tu respuesta pon en una línea aparte la etiqueta [[ACCION]]{json}[[/ACCION]]. Si no pide nada de esto, no pongas etiqueta. Acciones:\n")
-          .append("- Recordatorio con notificación: [[ACCION]]{\"a\":\"recordatorio\",\"texto\":\"sacar la ropa\",\"cuando\":\"2026-12-17 17:00\"}[[/ACCION]] (cuando en formato yyyy-MM-dd HH:mm, hora local; calcula bien \"en 20 min\", \"mañana\", etc. con la fecha y hora actual que te di).\n")
-          .append("- Alarma en el reloj del cel: [[ACCION]]{\"a\":\"alarma\",\"hora\":7,\"min\":30,\"texto\":\"despertar\"}[[/ACCION]] (hora 0-23).\n")
-          .append("- Abrir una app: [[ACCION]]{\"a\":\"abrir\",\"app\":\"YouTube\"}[[/ACCION]].\n")
-          .append("- WhatsApp con mensaje ya escrito (él presiona enviar): [[ACCION]]{\"a\":\"whatsapp\",\"numero\":\"5512345678\",\"texto\":\"voy tarde\"}[[/ACCION]]. Solo si da un número.\n")
-          .append("- Pendientes: {\"a\":\"todo_add\",\"texto\":\"...\"}, {\"a\":\"todo_done\",\"texto\":\"...\"}, {\"a\":\"todo_del\",\"texto\":\"...\"}, {\"a\":\"todo_list\"}.\n")
-          .append("- Notas: {\"a\":\"nota_add\",\"texto\":\"...\"}, {\"a\":\"nota_list\"}, {\"a\":\"nota_del\",\"texto\":\"...\"}.\n")
-          .append("Si falta un dato (hora, número), pregúntaselo y no pongas etiqueta. Nunca digas que mandaste un WhatsApp: solo lo dejas escrito.\n");
+        sb.append("\n\nACCIONES DEL CEL (solo si él pide una; si no, ignora esto y platica normal): contesta corto y pon al final, en línea aparte, [[ACCION]]{json}[[/ACCION]]. ")
+          .append("recordatorio {\"a\":\"recordatorio\",\"texto\":\"...\",\"cuando\":\"yyyy-MM-dd HH:mm\"} (usa la fecha y hora actual); alarma {\"a\":\"alarma\",\"hora\":7,\"min\":30,\"texto\":\"...\"}; abrir app {\"a\":\"abrir\",\"app\":\"YouTube\"}; WhatsApp escrito {\"a\":\"whatsapp\",\"numero\":\"...\",\"texto\":\"...\"} (solo con número; nunca digas que lo mandaste); pendientes todo_add/todo_done/todo_del/todo_list; notas nota_add/nota_list/nota_del (con \"texto\"). Si falta la hora o el número, pregúntalo y no pongas etiqueta.\n");
         List<Todo> l = todos(c); boolean any = false;
         StringBuilder p = new StringBuilder();
         for (Todo t : l) if (!t.done) { p.append("• ").append(t.text).append('\n'); any = true; }

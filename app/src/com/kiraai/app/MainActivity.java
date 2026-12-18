@@ -849,13 +849,14 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     }
     private void replyToImage(final Item uit) {
         final boolean serious = prefs.flag("serious", false);
-        String sys = Brain.system(this, null, tone) + (serious ? SERIOUS : prefs.flag("evil", false) ? EVIL : "");
+        String sys = Brain.system(this, null, tone);   // 1.9.1: el modo ya va dentro del prompt (arriba y abajo)
         final List<Ai.Msg> hist = new ArrayList<>();
-        int from = Math.max(0, items.size() - 7);   // 1.7.4: historial corto
+        int from = Math.max(0, items.size() - 22);   // 1.9.1: más contexto (antes 7)
         for (int i = from; i < items.size(); i++) { Item x = items.get(i); if (x == uit) continue; if (x.role.equals("system")) { if (LookVision.isLookNote(x) && x.text != null) hist.add(new Ai.Msg("user", "(" + x.text + ")")); continue; }
             String tx = ChatVision.isUserImg(x) ? "(él te mandó una imagen" + (ChatVision.note(x).isEmpty() ? "" : ": " + ChatVision.note(x)) + ") " + (x.text == null ? "" : x.text) : x.text;
             if (tx != null && !tx.trim().isEmpty()) hist.add(new Ai.Msg(x.role, tx)); }
         while (!hist.isEmpty() && !hist.get(0).role.equals("user")) hist.remove(0);
+        String cueImg = Brain.turnCue(this); if (!cueImg.isEmpty() && !hist.isEmpty() && hist.get(hist.size() - 1).role.equals("user")) { Ai.Msg lm = hist.get(hist.size() - 1); hist.set(hist.size() - 1, new Ai.Msg("user", lm.text + cueImg)); }   // 1.9.1
         for (int i = hist.size() - 1; i > 0; i--) if (hist.get(i).role.equals(hist.get(i - 1).role)) { hist.set(i - 1, new Ai.Msg(hist.get(i).role, hist.get(i - 1).text + "\n" + hist.get(i).text)); hist.remove(i); }
         final String fsys = sys; final boolean adult = prefs.adult() && !serious;
         exec.execute(() -> {
@@ -930,16 +931,17 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         if (note != null) { extra.append(note); lh.append(note); }
         if (hiddenUser == null && !gameOn) {
             int lu0 = lastUserIndex(); String ut = lu0 >= 0 ? items.get(lu0).text : "";
-            String lenH = Humano.lengthHint(mood, ut, prefs.adult()); extra.append(lenH);
+            if (!prefs.flag("serious", false)) { String lenH = Humano.lengthHint(mood, ut, prefs.adult()); extra.append(lenH); }   // 1.9.1: en modo inteligente no se le pide respuestas cortitas
             if (Humano.asksIfBot(ut)) { extra.append(Humano.BOTQ_HINT); lh.append(Humano.BOTQ_HINT); botQ = true; }
-            if (rnd.nextInt(7) == 0) { String ld = Humano.leadHint(); extra.append(ld); curKeepQ = true; }
+            if (rnd.nextInt(7) == 0 && !prefs.flag("serious", false)) { String ld = Humano.leadHint(); extra.append(ld); curKeepQ = true; }
             List<String> am = Brain.autoMemories(this);
             if (!am.isEmpty() && rnd.nextInt(5) == 0) { String cb = "\n(Si viene al caso, retoma esto que él te contó antes, como amiga que se acuerda: " + am.get(rnd.nextInt(am.size())) + ")"; extra.append(cb); }
         }
         lh.append(Brain.toneText(tone, prefs.adult()));
         int luS = lastUserIndex(); String lastU = luS >= 0 && items.get(luS).text != null ? items.get(luS).text : "";
         final boolean serious = prefs.flag("serious", false);   // 1.7.3
-        final String sysBase = Brain.system(this, null, tone) + (serious ? SERIOUS : prefs.flag("evil", false) ? EVIL : Shots.block(this, lastU, mood, false)) + Auto.promptBlock(this);   // 1.6: 3 a 5 ejemplos de estilo; 1.8
+        final boolean evil = !serious && prefs.flag("evil", false);   // 1.9.1
+        final String sysBase = Brain.system(this, null, tone) + (serious || evil ? "" : Shots.block(this, lastU, mood, false)) + Auto.promptBlock(this);   // 1.6: 3 a 5 ejemplos de estilo; 1.8
         final List<Ai.Msg> msgs = new ArrayList<>();
         int from = Math.max(0, items.size() - 24);
         for (int i = from; i < items.size(); i++) { Item it = items.get(i); if (it.role.equals("system")) { if (LookVision.isLookNote(it) && it.text != null) msgs.add(new Ai.Msg("user", "(" + it.text + ". Esta es mi apariencia actual.)")); continue; }   // 1.7.4
@@ -949,10 +951,15 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             msgs.add(new Ai.Msg(it.role, tx)); }
         if (hiddenUser != null) msgs.add(new Ai.Msg("user", hiddenUser));
         while (!msgs.isEmpty() && !msgs.get(0).role.equals("user")) msgs.remove(0);
+        // 1.9.1: pista del modo junto al mensaje actual, para que el historial viejo no la regrese a su tono normal (no se guarda)
+        String cue = Brain.turnCue(this);
+        if (!cue.isEmpty()) for (int i = msgs.size() - 1; i >= 0; i--) if (msgs.get(i).role.equals("user")) { msgs.set(i, new Ai.Msg("user", msgs.get(i).text + cue)); break; }
         // fusiona turnos seguidos del mismo rol (algunos proveedores lo exigen)
         for (int i = msgs.size() - 1; i > 0; i--) if (msgs.get(i).role.equals(msgs.get(i - 1).role)) { msgs.set(i - 1, new Ai.Msg(msgs.get(i).role, msgs.get(i - 1).text + "\n" + msgs.get(i).text)); msgs.remove(i); }
         final Ai.Opts o = new Ai.Opts(); o.adult = prefs.adult() && !serious; o.smart = serious;
-        if (serious) { o.max = Math.max(o.max, 900); o.temp = 0.6; curCapMul = Math.max(curCapMul, 4.0); curKeepQ = true; } o.temp = sp.temp; o.max = sp.maxTok + (prefs.intense() ? 120 : 0);
+        o.temp = 0.88; o.max = sp.maxTok + (prefs.intense() ? 120 : 0);   // 1.9.1: chat normal/evil más natural y variado
+        if (evil) o.temp = 0.9;
+        if (serious) { o.max = Math.max(sp.maxTok, 900); o.temp = 0.55; curCapMul = Math.max(curCapMul, 4.0); curKeepQ = true; }   // 1.9.1: antes se pisaba con la temperatura del humor
         o.check = botQ ? Humano::badBotQ : Humano::bad; o.ctx = getApplicationContext(); o.hotLive = prefs.adult() && !prefs.flag("hot_stop", false);   /* 1.6 */ o.localSys = Brain.systemLocal(this); o.stream = txt -> h.post(() -> liveUpdate(txt));
         final String ex = extra.toString(); final String lhs = lh.toString();
         final Item lastUser = lastUserIndex() >= 0 ? items.get(lastUserIndex()) : null;
@@ -968,7 +975,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
                 lhAll += found.isEmpty() ? "\n(No pudiste buscar en internet: dilo natural y da lo que sepas sin inventar datos.)" : "\nBuscaste \"" + research + "\". Datos (no inventes fuera de esto): " + (found.length() > 900 ? found.substring(0, 900) : found) + "\nCuéntalo corto: " + sp.research;
             }
             o.localHints = lhAll;
-            o.localSys = Brain.systemLocal(this) + "\\n" + Shots.block(this, lastU, mood, true).replaceAll("(?m)^• ", "");   // 1.6
+            o.localSys = Brain.systemLocal(this) + (serious || evil ? "" : "\n" + Shots.block(this, lastU, mood, true).replaceAll("(?m)^• ", ""));   // 1.6; 1.9.1: salto real y sin ejemplos juguetones en modos
             Ai.Result r = null; String err = null;
             try { r = Ai.complete(this, sysBase + exAll, msgs, o); }
             catch (Ai.ProvErr e) { err = e.getMessage(); }

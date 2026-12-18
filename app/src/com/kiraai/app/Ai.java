@@ -203,9 +203,9 @@ public final class Ai {
                     ss.put(new JSONObject().put("category", c).put("threshold", th));
                 }
                 body.put("safetySettings", ss);
-                JSONObject gc = new JSONObject().put("temperature", o.temp).put("topP", 0.95).put("maxOutputTokens", max + 600);
+                JSONObject gc = new JSONObject().put("temperature", o.temp).put("topP", o.smart ? 0.9 : 0.94).put("maxOutputTokens", max + 600);
                 if (o.json) gc.put("responseMimeType", "application/json");
-                if (!o.smart && !o.json) gc.put("thinkingConfig", new JSONObject().put("thinkingBudget", 0));   // 1.8.3: sin pensar en chat normal
+                if (!o.smart && !o.json && !model.contains("lite")) gc.put("thinkingConfig", new JSONObject().put("thinkingBudget", 0));   // 1.8.3: sin pensar en chat normal
                 body.put("generationConfig", gc);
             } else {
                 url = prov.equals("polli") ? POLLI : base(prov) + "/chat/completions";
@@ -214,7 +214,8 @@ public final class Ai {
                 JSONArray arr = new JSONArray().put(new JSONObject().put("role", "system").put("content", sys));
                 for (Msg m : msgs) arr.put(new JSONObject().put("role", m.role).put("content", m.text == null ? "" : m.text));
                 body.put("model", model).put("messages", arr).put("temperature", o.temp);
-                if (!prov.equals("polli")) body.put("top_p", 0.95);
+                if (!prov.equals("polli")) body.put("top_p", o.smart ? 0.9 : 0.94);
+                if (!prov.equals("polli") && !o.smart && !o.json) { body.put("frequency_penalty", 0.3); body.put("presence_penalty", 0.3); }   // 1.9.1: menos frases repetidas
                 if (prov.equals("groq")) body.put("max_completion_tokens", max); else if (!prov.equals("polli")) body.put("max_tokens", max);
                 if (prov.equals("polli")) body.put("private", true);
                 if (o.json && !prov.equals("polli") && !prov.equals("cohere")) body.put("response_format", new JSONObject().put("type", "json_object"));
@@ -429,7 +430,7 @@ public final class Ai {
         List<String> models = new ArrayList<>();
         if (prov.equals("gemini")) { for (String m : GEM_PREF) models.add(m); if (o.smart) { models.remove("gemini-3.8-flash"); models.add(0, "gemini-3.8-flash"); } }
         else { for (String m : models(prov, o.adult)) models.add(m); if (o.smart && prov.equals("groq")) { models.remove("openai/gpt-oss-120b"); models.add(0, "openai/gpt-oss-120b"); }
-               else if (prov.equals("groq") && !o.adult) { models.remove("openai/gpt-oss-20b"); models.add(0, "openai/gpt-oss-20b"); } }   // 1.8.3: en chat normal, modelo rápido primero
+               else if (prov.equals("groq") && !o.smart) { models.remove("qwen/qwen3.8-27b"); models.add(0, "qwen/qwen3.8-27b"); models.remove("openai/gpt-oss-120b"); models.add(1, "openai/gpt-oss-120b"); } }   // 1.9.1: normal y evil: primero qwen (más natural), luego 120b; gpt-oss-20b sonaba tieso
         CONNS.set(cc != null ? cc.conns : new java.util.HashSet<HttpURLConnection>());
         try {
             for (int mi = 0; mi < models.size() && mi < 2; mi++) {
