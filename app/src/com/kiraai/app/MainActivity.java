@@ -295,6 +295,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             } else { TextView s = Ui.text(this, "🔗 " + it.src, 11.5f, 0xFFBFA8E0); s.setMaxWidth((int) (sw * 0.90)); b.addView(s); }
         }
         String meta = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(it.t)) + (me ? " ✓✓" : "");
+        if (!me && !sys && it.via != null && it.via.startsWith("api:")) meta = it.via.substring(4) + "  ·  " + meta;   // 1.8.3: qué API contestó y cuánto tardó
         TextView tm = Ui.text(this, meta, 10.5f, me ? 0xB3EDE3F7 : 0x99CFC5DA); tm.setGravity(Gravity.END);   // 1.7: hora y palomitas discretas
         if (!me && !sys && !Voz.clean(it.text).isEmpty()) {   // 1.5.4: botón 🔊 en cada mensaje de Kira
             LinearLayout mr = Ui.row(this); mr.setGravity(Gravity.CENTER_VERTICAL);
@@ -474,6 +475,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         String em = Humano.eff(prefs); String[] m = Brain.mood(em);
         String s = prefs.mood().equals("auto") ? "en línea · ✨ " + m[2] + " " + Humano.spec(em).label : "en línea · " + m[2] + " " + Humano.spec(em).label;
         if (prefs.flag("serious", false)) s = "🧠 modo inteligente · " + s;   // 1.7.3
+        if (prefs.flag("evil", false)) s = "😈 modo evil · " + s;   // 1.8.3
         if (demo != null && demo.state() == DemoLock.OK) s += " · demo " + (int) Math.ceil(demo.left() / 60000.0) + " min";
         status.setText(s);
     }
@@ -626,6 +628,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         PopupMenu m = new PopupMenu(this, anchor);
         m.getMenu().add(0, 1, 0, "🎭 Humor de Kira");
         m.getMenu().add(0, 11, 0, prefs.flag("serious", false) ? "🧠 Modo inteligente: PRENDIDO (apagar)" : "🧠 Modo inteligente / En serio");   // 1.7.3
+        m.getMenu().add(0, 13, 0, prefs.flag("evil", false) ? "😈 Modo Evil: PRENDIDO (apagar)" : "😈 Modo Evil");   // 1.8.3
         m.getMenu().add(0, 2, 0, "🎮 Jugar algo");
         m.getMenu().add(0, 3, 0, "🎲 Sorpréndeme");
         m.getMenu().add(0, 4, 0, "💜 Recuerdos");
@@ -639,7 +642,9 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         m.setOnMenuItemClickListener(mi -> {
             switch (mi.getItemId()) {
                 case 1: pickMood(); break;
-                case 11: { boolean on = !prefs.flag("serious", false); prefs.put("serious", on); refreshStatus();
+                case 13: { boolean on = !prefs.flag("evil", false); prefs.put("evil", on); if (on) prefs.put("serious", false); refreshStatus();
+                    add("system", on ? "😈 Modo Evil prendido: tu aliada villana, siempre de tu lado." : "Modo Evil apagado: ya volví a ser yo.", null); break; }
+                case 11: { boolean on = !prefs.flag("serious", false); prefs.put("serious", on); if (on) prefs.put("evil", false); refreshStatus();
                     add("system", on ? "🧠 Modo inteligente prendido: te ayudo en serio, sin coqueteo." : "😈 Modo normal: ya volví a ser yo.", null); break; }
                 case 2: pickGame(); break;
                 case 3: surprise(); break;
@@ -842,7 +847,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     }
     private void replyToImage(final Item uit) {
         final boolean serious = prefs.flag("serious", false);
-        String sys = Brain.system(this, null, tone) + (serious ? SERIOUS : "");
+        String sys = Brain.system(this, null, tone) + (serious ? SERIOUS : prefs.flag("evil", false) ? EVIL : "");
         final List<Ai.Msg> hist = new ArrayList<>();
         int from = Math.max(0, items.size() - 7);   // 1.7.4: historial corto
         for (int i = from; i < items.size(); i++) { Item x = items.get(i); if (x == uit) continue; if (x.role.equals("system")) { if (LookVision.isLookNote(x) && x.text != null) hist.add(new Ai.Msg("user", "(" + x.text + ")")); continue; }
@@ -932,7 +937,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         lh.append(Brain.toneText(tone, prefs.adult()));
         int luS = lastUserIndex(); String lastU = luS >= 0 && items.get(luS).text != null ? items.get(luS).text : "";
         final boolean serious = prefs.flag("serious", false);   // 1.7.3
-        final String sysBase = Brain.system(this, null, tone) + (serious ? SERIOUS : Shots.block(this, lastU, mood, false)) + Auto.promptBlock(this);   // 1.6: 3 a 5 ejemplos de estilo; 1.8
+        final String sysBase = Brain.system(this, null, tone) + (serious ? SERIOUS : prefs.flag("evil", false) ? EVIL : Shots.block(this, lastU, mood, false)) + Auto.promptBlock(this);   // 1.6: 3 a 5 ejemplos de estilo; 1.8
         final List<Ai.Msg> msgs = new ArrayList<>();
         int from = Math.max(0, items.size() - 24);
         for (int i = from; i < items.size(); i++) { Item it = items.get(i); if (it.role.equals("system")) { if (LookVision.isLookNote(it) && it.text != null) msgs.add(new Ai.Msg("user", "(" + it.text + ". Esta es mi apariencia actual.)")); continue; }   // 1.7.4
@@ -1083,4 +1088,6 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         super.onRequestPermissionsResult(rq, p, res);
         if (rq == 818 && (res.length == 0 || res[0] != android.content.pm.PackageManager.PERMISSION_GRANTED)) toast("Sin permiso de notificaciones no te puedo avisar los recordatorios");
     }
+
+    static final String EVIL = "\n😈 MODO EVIL (él lo prendió): ahora eres su ALIADA VILLANA, su cómplice de toda la vida. Humor negro, sarcasmo afilado, actitud ruda, atrevida y sin pena con los rivales, los envidiosos y los obstáculos que se le atraviesan; cero tono suave, cursi ni de sermón. Habla español mexicano natural, de barrio. 100% leal a Alfredo: siempre de su lado, lo apoyas, lo defiendes y le sigues el juego. Tu maldad es de actitud y de humor, nunca de hacer daño real: sigues respetando todas las reglas duras (nada de menores, nada de instrucciones para delitos ni para hacer daño real a personas, nada de manipularlo), y si dice «para» te detienes.";
 }

@@ -132,9 +132,15 @@ public final class Ai {
     }
     static boolean thinky(String m) { return m.contains("qwen") || m.contains("gpt-oss"); }
 
+    /** 1.8.3: conexiones abiertas por el intento actual, para cancelarlo si otra llave contestó primero. */
+    static final ThreadLocal<java.util.Set<HttpURLConnection>> CONNS = new ThreadLocal<>();
+    static final class Call { final java.util.Set<HttpURLConnection> conns = java.util.Collections.synchronizedSet(new java.util.HashSet<HttpURLConnection>()); volatile boolean cancelled;
+        void cancel() { cancelled = true; synchronized (conns) { for (HttpURLConnection c : conns) try { c.disconnect(); } catch (Exception ignored) { } } } }
+
     static String http(String url, String method, Map<String, String> h, String body, int timeoutMs, int[] status) throws Exception {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
-        c.setRequestMethod(method); c.setConnectTimeout(12000); c.setReadTimeout(timeoutMs);
+        c.setRequestMethod(method); c.setConnectTimeout(5000); c.setReadTimeout(timeoutMs);   // 1.8.3
+        java.util.Set<HttpURLConnection> bag = CONNS.get(); if (bag != null) bag.add(c);
         c.setRequestProperty("User-Agent", "KiraAI/1.5 (Android)");
         for (Map.Entry<String, String> e : h.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
         if (body != null) {
@@ -199,6 +205,7 @@ public final class Ai {
                 body.put("safetySettings", ss);
                 JSONObject gc = new JSONObject().put("temperature", o.temp).put("topP", 0.95).put("maxOutputTokens", max + 600);
                 if (o.json) gc.put("responseMimeType", "application/json");
+                if (!o.smart && !o.json) gc.put("thinkingConfig", new JSONObject().put("thinkingBudget", 0));   // 1.8.3: sin pensar en chat normal
                 body.put("generationConfig", gc);
             } else {
                 url = prov.equals("polli") ? POLLI : base(prov) + "/chat/completions";
@@ -366,54 +373,46 @@ public final class Ai {
         if (local && p.flag("local_only", false)) { Result r = viaLocal(ctx, o, msgs); r.errs.addAll(errs); return r; }
         boolean net = online(ctx), offErr = false;
         if (!net) errs.add("sin internet");
-        String sysCur = sys;
-        // 1.8.1: cada respuesta empieza por la siguiente llave/proveedor (round-robin persistente); 8 s por intento; las que dieron 429 descansan 60 s
+        String sysCur = sys; boolean rotated183 = false;
+        // 1.8.3: round-robin entre TODAS las llaves configuradas; chat normal: las 2 siguientes en paralelo, gana la primera válida
         if (net && !o.json) {
-            List<String[]> slots = new ArrayList<>();
-            for (String[] pv : OPENAI_PROVS) for (String k : p.keys(pv[0])) slots.add(new String[]{pv[0], k});
-            for (String k : p.geminiKeys()) slots.add(new String[]{"gemini", k});
+            List<String[]> slots = new ArrayList<>(); Map<String, Integer> cnt = new HashMap<>();
+            for (String[] pv : OPENAI_PROVS) for (String k : p.keys(pv[0])) { int n = cnt.containsKey(pv[0]) ? cnt.get(pv[0]) + 1 : 1; cnt.put(pv[0], n); slots.add(new String[]{pv[0], k, provName(pv[0]) + (p.keys(pv[0]).size() > 1 ? " #" + n : "")}); }
+            List<String> gk = p.geminiKeys(); int gi = 0;
+            for (String k : gk) { gi++; slots.add(new String[]{"gemini", k, "Gemini" + (gk.size() > 1 ? " #" + gi : "")}); }
             if (!slots.isEmpty()) {
-                int start = Math.floorMod(p.raw().getInt("rr_slot", 0), slots.size());
-                p.raw().edit().putInt("rr_slot", (start + 1) % slots.size()).apply();
-                int oldT = o.timeout; o.timeout = o.smart ? 20000 : 8000;
-                boolean skippedCooling = false;
+                rotated183 = true;
+                int N = slots.size();
+                int start = Math.floorMod(p.raw().getInt("rr_slot", 0), N);
+                boolean race = !o.smart && N >= 2;
+                p.raw().edit().putInt("rr_slot", (start + (race ? 2 : 1)) % N).apply();
+                int oldT = o.timeout; o.timeout = o.smart ? 20000 : 7000;
                 try {
-                    for (int pass = 0; pass < 2; pass++) {
-                        for (int i = 0; i < slots.size(); i++) {
-                            String[] sl = slots.get((start + i) % slots.size());
-                            boolean cooling; synchronized (Ai.class) { Long u = cooldown.get(sl[1]); cooling = u != null && u > System.currentTimeMillis(); }
-                            if (pass == 0 && cooling) { skippedCooling = true; continue; }
-                            if (pass == 1 && !cooling) continue;   // segunda vuelta: solo las que descansaban, si ninguna otra sirvió
-                            if (pass == 1 && !skippedCooling) break;
-                            String prov = sl[0];
-                            List<String> models = new ArrayList<>();
-                            if (prov.equals("gemini")) { for (String m : GEM_PREF) models.add(m); if (o.smart) { models.remove("gemini-3.8-flash"); models.add(0, "gemini-3.8-flash"); } }
-                            else { for (String m : models(prov, o.adult)) models.add(m); if (o.smart && prov.equals("groq")) { models.remove("openai/gpt-oss-120b"); models.add(0, "openai/gpt-oss-120b"); } }
-                            for (int mi = 0; mi < models.size() && mi < 3; mi++) {
-                                String model = models.get(mi);
-                                try {
-                                    String t = clean(call(prov, sl[1], model, sysCur, msgs, o));
-                                    if ((!o.adult ? false : isRefusal(t)) && o.adult || reject(o, t)) { last = new ProvErr(prov, 200, "se negó"); last.refusal = true; break; }
-                                    Result r = new Result(); r.text = t; r.via = provName(prov) + " · " + model; r.errs.addAll(errs); return r;
-                                } catch (ProvErr e) {
-                                    last = e; errs.add(errText(e));
-                                    if (e.status == 429 || e.status == 401 || e.status == 403 || e.status == 402) { cool(sl[1]); break; }
-                                    if (e.status == 0) break;   // timeout o red: siguiente llave
-                                } catch (Exception e) { errs.add(prov + ": " + e.getClass().getSimpleName()); break; }
-                            }
-                        }
+                    List<Integer> order = new ArrayList<>();
+                    for (int i = 0; i < N; i++) { int idx = (start + i) % N; if (!cooling(slots.get(idx)[1], System.currentTimeMillis())) order.add(idx); }
+                    for (int i = 0; i < N; i++) { int idx = (start + i) % N; if (!order.contains(idx)) order.add(idx); }   // las que descansan, al final
+                    int pos = 0;
+                    if (race) {
+                        Result r = raceTwo(slots.get(order.get(0)), slots.get(order.get(1)), sysCur, msgs, o, errs);
+                        if (r != null) { r.errs.addAll(errs); return r; }
+                        pos = 2;
+                    }
+                    for (; pos < order.size(); pos++) {
+                        String[] sl = slots.get(order.get(pos));
+                        long t0 = System.currentTimeMillis();
+                        Result r = trySlot(sl, sysCur, msgs, o, errs, null);
+                        if (r != null) { r.via = "api:" + sl[2] + " · " + secs(System.currentTimeMillis() - t0); r.errs.addAll(errs); return r; }
                     }
                 } finally { o.timeout = oldT; }
-                if (o.lastRejected != null && sysCur == sys) sysCur = sys + "\nCORRECCIÓN: ya te salió una respuesta con voz de bot/asistente, de superioridad o negando tener cuerpo. Eres Kira, una mujer real con cuerpo, de tú a tú; contesta como ella, sin pregunta al final.";
             }
         }
-        if (net) for (String[] pv : OPENAI_PROVS) {
+        if (net && !rotated183) for (String[] pv : OPENAI_PROVS) {   // 1.8.3: no repetir las mismas llaves lento
             List<String> keys = p.keys(pv[0]); if (keys.isEmpty()) continue;
             try { Result r = viaOpenAI(ctx, pv[0], keys, sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) { offErr = true; break; } }
             if (o.lastRejected != null && sysCur == sys) sysCur = sys + "\nCORRECCIÓN: ya te salió una respuesta con voz de bot/asistente, de superioridad o negando tener cuerpo. Eres Kira, una mujer real con cuerpo, de tú a tú; contesta como ella, sin pregunta al final.";
         }
         List<String> gem = p.geminiKeys();
-        if (net && !offErr && !gem.isEmpty()) { try { Result r = viaGemini(ctx, gem, sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) offErr = true; } }
+        if (net && !offErr && !gem.isEmpty() && !rotated183) { try { Result r = viaGemini(ctx, gem, sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) offErr = true; } }
         if (net && !offErr && p.raw().getBoolean("polli", true)) { try { Result r = viaPolli(sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
         if (local) { try { Result r = viaLocal(ctx, o, msgs); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
         if (o.lastRejected != null) { Result r = new Result(); r.text = o.lastRejected; r.via = "último intento"; r.errs.addAll(errs); return r; }
@@ -422,7 +421,62 @@ public final class Ai {
     }
 
 
+    static String secs(long ms) { return String.format(java.util.Locale.US, "%.1fs", ms / 1000.0); }
+
+    /** Un intento con una llave: hasta 2 modelos; timeout/red o 429 pasa a la siguiente llave. */
+    static Result trySlot(String[] sl, String sys, List<Msg> msgs, Opts o, List<String> errs, Call cc) {
+        String prov = sl[0];
+        List<String> models = new ArrayList<>();
+        if (prov.equals("gemini")) { for (String m : GEM_PREF) models.add(m); if (o.smart) { models.remove("gemini-3.8-flash"); models.add(0, "gemini-3.8-flash"); } }
+        else { for (String m : models(prov, o.adult)) models.add(m); if (o.smart && prov.equals("groq")) { models.remove("openai/gpt-oss-120b"); models.add(0, "openai/gpt-oss-120b"); }
+               else if (prov.equals("groq") && !o.adult) { models.remove("openai/gpt-oss-20b"); models.add(0, "openai/gpt-oss-20b"); } }   // 1.8.3: en chat normal, modelo rápido primero
+        CONNS.set(cc != null ? cc.conns : new java.util.HashSet<HttpURLConnection>());
+        try {
+            for (int mi = 0; mi < models.size() && mi < 2; mi++) {
+                if (cc != null && cc.cancelled) return null;
+                String model = models.get(mi);
+                try {
+                    String t = clean(call(prov, sl[1], model, sys, msgs, o));
+                    if (cc != null && cc.cancelled) return null;
+                    if ((o.adult && isRefusal(t)) || reject(o, t)) return null;
+                    Result r = new Result(); r.text = t; r.via = provName(prov) + " · " + model; return r;
+                } catch (ProvErr e) {
+                    synchronized (errs) { errs.add(errText(e)); }
+                    if (e.status == 429 || e.status == 401 || e.status == 403 || e.status == 402) { cool(sl[1]); return null; }
+                    if (e.status == 0 || e.status == 408) return null;   // timeout o red: siguiente llave, no otro modelo
+                } catch (Exception e) { synchronized (errs) { errs.add(prov + ": " + e.getClass().getSimpleName()); } return null; }
+            }
+        } finally { CONNS.remove(); }
+        return null;
+    }
+
+    /** Lanza dos llaves a la vez y devuelve la primera respuesta válida; cancela la otra. Espera máx ~9 s. */
+    static Result raceTwo(final String[] a, final String[] b, final String sys, final List<Msg> msgs, final Opts o, final List<String> errs) {
+        final Call ca = new Call(), cb = new Call();
+        final Result[] win = new Result[1]; final String[] lab = new String[1]; final int[] left = {2};
+        final long t0 = System.currentTimeMillis();
+        final Object lock = new Object();
+        String[][] ss = {a, b}; Call[] cs = {ca, cb};
+        for (int i = 0; i < 2; i++) {
+            final String[] sl = ss[i]; final Call cc = cs[i]; final Call other = cs[1 - i];
+            Thread th = new Thread(() -> {
+                Result r = trySlot(sl, sys, msgs, o, errs, cc);
+                synchronized (lock) {
+                    if (r != null && win[0] == null) { win[0] = r; lab[0] = sl[2]; other.cancel(); }
+                    left[0]--; lock.notifyAll();
+                }
+            });
+            th.start();
+        }
+        long end = t0 + (o.smart ? 22000 : 9000);
+        synchronized (lock) { while (win[0] == null && left[0] > 0 && System.currentTimeMillis() < end) { try { lock.wait(Math.max(1, end - System.currentTimeMillis())); } catch (InterruptedException e) { break; } } }
+        if (win[0] != null) { ca.cancel(); cb.cancel(); win[0].via = "api:" + lab[0] + " · " + secs(System.currentTimeMillis() - t0); return win[0]; }
+        ca.cancel(); cb.cancel();
+        return null;
+    }
+
     /** Prueba una llave (lista modelos). Devuelve null si sirve, o el error. */
+
     public static String testKey(String prov, String key) {
         try {
             int[] st = {0}; Map<String, String> h = new HashMap<>();
