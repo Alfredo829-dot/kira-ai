@@ -34,6 +34,9 @@
         <activity android:name=".EditKiraActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".RecallActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".AutoListActivity" android:exported="false" />
+        <activity android:name=".ReposHubActivity" android:exported="false" />
+        <activity android:name=".PaperclipActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
+        <activity android:name=".MiroFishActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <receiver android:name=".Auto$ReminderReceiver" android:exported="false" />
         <receiver android:name=".Auto$BootReceiver" android:exported="false">
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter>

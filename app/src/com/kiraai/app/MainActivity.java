@@ -639,6 +639,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         m.getMenu().add(0, 9, 0, "📤 Exportar conversación");
         m.getMenu().add(0, 10, 0, "📥 Importar conversación");
         m.getMenu().add(0, 12, 0, "⏰ Recordatorios y pendientes");   // 1.8
+        m.getMenu().add(0, 14, 0, "🧪 Paperclip y MiroFish");   // 1.9.0
         m.setOnMenuItemClickListener(mi -> {
             switch (mi.getItemId()) {
                 case 1: pickMood(); break;
@@ -655,6 +656,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
                 case 9: exportDialog(); break;
                 case 10: importPick(); break;
                 case 12: go(AutoListActivity.class); break;
+                case 14: go(ReposHubActivity.class); break;
                 case 8: new AlertDialog.Builder(this).setMessage("¿Borrar toda la conversación?").setPositiveButton("Borrar", (d, w) -> resetChat(this)).setNegativeButton("No", null).show(); break;
             }
             return true;
