@@ -90,9 +90,9 @@ public final class Ai {
     // ---------------- proveedores ----------------
     static final String GROQ = "https://api.groq.com/openai/v1", GEM = "https://generativelanguage.googleapis.com/v1beta";
     static final String POLLI = "https://text.pollinations.ai/openai";
-    static final String[] GROQ_PREF = {"openai/gpt-oss-120b", "qwen/qwen3.8-27b", "qwen/qwen3-32b", "openai/gpt-oss-20b", "moonshotai/kimi-k2-instruct-0905", "moonshotai/kimi-k2-instruct"};
-    static final String[] GROQ_ADULT = {"qwen/qwen3.8-27b", "qwen/qwen3-32b", "moonshotai/kimi-k2-instruct-0905", "moonshotai/kimi-k2-instruct", "openai/gpt-oss-120b"};
-    static final String[] GEM_PREF = {"gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-2.5-flash"};
+    static final String[] GROQ_PREF = {"openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"};   // 2.0.0: quitados qwen3-32b y kimi-k2 (ya no existen en Groq)
+    static final String[] GROQ_ADULT = {"qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"};   // 2.0.0
+    static final String[] GEM_PREF = {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.8-flash"};   // 2.0.0: primero los rápidos; 2.5-flash ya no está disponible y 3.6 se tardaba
     /** Proveedores tipo OpenAI gratis (mismos que Mi BFF AI / grupo). */
     public static final String[][] OPENAI_PROVS = {
         // id, nombre, base, máximo de llaves, link para sacar llave, modelos...
@@ -323,7 +323,7 @@ public final class Ai {
 
     private static Result viaGemini(Context ctx, List<String> keys, String sys, List<Msg> msgs, Opts o) throws ProvErr {
         List<String> models = new ArrayList<>(); for (String m : GEM_PREF) models.add(m);
-        if (o.smart) { models.remove("gemini-3.8-flash"); models.add(0, "gemini-3.8-flash"); }   // 1.7.3
+        if (o.smart) { models.remove("gemini-3-flash-preview"); models.add(0, "gemini-3-flash-preview"); }   // 2.0.0: 3.8 daba 503/lentitud   // 1.7.3
         boolean discovered = false; ProvErr last = null;
         for (int mi = 0; mi < models.size() && mi < 8; mi++) {
             for (int tries = 0; tries < keys.size(); tries++) {
@@ -428,7 +428,7 @@ public final class Ai {
     static Result trySlot(String[] sl, String sys, List<Msg> msgs, Opts o, List<String> errs, Call cc) {
         String prov = sl[0];
         List<String> models = new ArrayList<>();
-        if (prov.equals("gemini")) { for (String m : GEM_PREF) models.add(m); if (o.smart) { models.remove("gemini-3.8-flash"); models.add(0, "gemini-3.8-flash"); } }
+        if (prov.equals("gemini")) { for (String m : GEM_PREF) models.add(m); if (o.smart) { models.remove("gemini-3-flash-preview"); models.add(0, "gemini-3-flash-preview"); } }   // 2.0.0: 3.8 daba 503/lentitud
         else { for (String m : models(prov, o.adult)) models.add(m); if (o.smart && prov.equals("groq")) { models.remove("openai/gpt-oss-120b"); models.add(0, "openai/gpt-oss-120b"); }
                else if (prov.equals("groq") && !o.smart) { models.remove("qwen/qwen3.8-27b"); models.add(0, "qwen/qwen3.8-27b"); models.remove("openai/gpt-oss-120b"); models.add(1, "openai/gpt-oss-120b"); } }   // 1.9.1: normal y evil: primero qwen (más natural), luego 120b; gpt-oss-20b sonaba tieso
         CONNS.set(cc != null ? cc.conns : new java.util.HashSet<HttpURLConnection>());

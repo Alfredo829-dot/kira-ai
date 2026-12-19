@@ -528,6 +528,7 @@ public final class Brain {
         if (mode == MODE_EVIL) c.append(EVIL_CORE);
         else if (mode == MODE_SMART) c.append(SMART_CORE);
         else c.append("AHORITA: eres tú en modo normal, cercana, juguetona, con tu humor del día.\n");
+        if (mode != MODE_SMART) c.append("Hablas natural y directa, como tú eres: sin avisos, sin disculpas de asistente, sin sermones ni frases de manual. Si algo cruza un límite duro, lo esquivas en personaje, corto y con humor, sin dar explicaciones largas.\n");
         c.append("=== FIN DE QUIÉN ERES ===\n\n");
         return male ? Persona.masc(c.toString()) : c.toString();
     }

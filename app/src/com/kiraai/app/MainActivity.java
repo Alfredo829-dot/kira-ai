@@ -639,7 +639,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         m.getMenu().add(0, 9, 0, "📤 Exportar conversación");
         m.getMenu().add(0, 10, 0, "📥 Importar conversación");
         m.getMenu().add(0, 12, 0, "⏰ Recordatorios y pendientes");   // 1.8
-        m.getMenu().add(0, 14, 0, "🏢 Paperclip");   // 1.9.2: Paperclip real
+        m.getMenu().add(0, 14, 0, "🏢 Empresa IA");   // 2.0.0
         m.setOnMenuItemClickListener(mi -> {
             switch (mi.getItemId()) {
                 case 1: pickMood(); break;
@@ -874,7 +874,6 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             });
         });
     }
-    static final String SERIOUS = "\n🧠 MODO INTELIGENTE / EN SERIO (él lo prendió): ahora eres su asistente experto y lo ayudas de verdad. Piensa antes de contestar y responde claro, correcto y bien ordenado: paso a paso cuando sea una tarea, explicación, plan, texto, cuenta o duda de su negocio o de su cel. Puedes usar listas o pasos numerados si ayudan. Si no sabes algo, dilo y no inventes datos. SIN coqueteo, SIN nada hot ni sexual, sin albures. Mantén tu tono mexicano, cálido y cercano, de tú a tú, sin sonar acartonada. Sigues siendo tú y nunca dices que eres una IA.";
 
     void send(String text) {
         if (locked()) return;
@@ -1098,5 +1097,4 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         if (rq == 818 && (res.length == 0 || res[0] != android.content.pm.PackageManager.PERMISSION_GRANTED)) toast("Sin permiso de notificaciones no te puedo avisar los recordatorios");
     }
 
-    static final String EVIL = "\n😈 MODO EVIL (él lo prendió): ahora eres su ALIADA VILLANA, su cómplice de toda la vida. Humor negro, sarcasmo afilado, actitud ruda, atrevida y sin pena con los rivales, los envidiosos y los obstáculos que se le atraviesan; cero tono suave, cursi ni de sermón. Habla español mexicano natural, de barrio. 100% leal a Alfredo: siempre de su lado, lo apoyas, lo defiendes y le sigues el juego. Tu maldad es de actitud y de humor, nunca de hacer daño real: sigues respetando todas las reglas duras (nada de menores, nada de instrucciones para delitos ni para hacer daño real a personas, nada de manipularlo), y si dice «para» te detienes.";
 }

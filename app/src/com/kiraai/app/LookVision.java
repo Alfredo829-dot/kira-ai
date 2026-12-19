@@ -48,7 +48,7 @@ final class LookVision {
     static String groqBody(String img) throws Exception {
         JSONArray content = new JSONArray().put(new JSONObject().put("type", "text").put("text", PROMPT))
             .put(new JSONObject().put("type", "image_url").put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + img)));
-        return new JSONObject().put("model", "meta-llama/llama-4-scout-17b-16e-instruct")
+        return new JSONObject().put("model", "qwen/qwen3.8-27b")
             .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", content))).put("temperature", 0.4).put("max_completion_tokens", 400).toString();
     }
     static String check(String t) {
@@ -83,7 +83,7 @@ final class LookVision {
     static String groq(String key, String img) throws Exception {
         JSONArray content = new JSONArray().put(new JSONObject().put("type", "text").put("text", PROMPT))
             .put(new JSONObject().put("type", "image_url").put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + img)));
-        JSONObject body = new JSONObject().put("model", "meta-llama/llama-4-scout-17b-16e-instruct")
+        JSONObject body = new JSONObject().put("model", "qwen/qwen3.8-27b")
             .put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", content))).put("temperature", 0.4).put("max_completion_tokens", 400);
         Map<String, String> h = new HashMap<>(); h.put("Authorization", "Bearer " + key);
         int[] st = {0};

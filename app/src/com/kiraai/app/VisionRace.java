@@ -22,7 +22,7 @@ import java.util.concurrent.Executors;
 final class VisionRace {
     private VisionRace() {}
     static final int CONNECT_MS = 5000, READ_MS = 15000, TOTAL_MS = 40000;
-    static final String[] GEM_FAST = {"gemini-3.5-flash-lite", "gemini-3.6-flash", "gemini-2.5-flash", "gemini-3.8-flash"};
+    static final String[] GEM_FAST = {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.8-flash"};   // 2.0.0
     static final ExecutorService POOL = Executors.newCachedThreadPool();
 
     interface Build { String body(boolean withThink) throws Exception; }
@@ -121,7 +121,7 @@ final class VisionRace {
     static void groqChain(Job j, List<String> keys, String body) {
         for (String k : keys) {
             if (j.done) return;
-            try { win(j, groqText(post(j, Ai.GROQ + "/chat/completions", "Authorization", "Bearer " + k, body)), "groq", "scout", k); }
+            try { win(j, groqText(post(j, Ai.GROQ + "/chat/completions", "Authorization", "Bearer " + k, body)), "groq", "qwen-vision", k); }
             catch (Ai.ProvErr e) { err(j, "Groq", e); if (e.status == 401 || e.status == 403 || e.status == 429) Ai.cool(k); }
             catch (Exception e) { err(j, "Groq", e); if (j.done) return; }
         }

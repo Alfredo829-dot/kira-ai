@@ -24,13 +24,16 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-/** v1.9.2: el Paperclip REAL (paperclipai/paperclip) corriendo en la compu, abierto dentro de Cielo por su link HTTPS. */
+/** v2.0.0: 🏢 Empresa IA y 🎙️ Sala IA (apps web de Alfredo en GitHub Pages) dentro de Cielo. */
 public class PaperclipWebActivity extends Activity {
-    static final String DEFAULT_URL = "https://apart-greatly-guarantees-liked.trycloudflare.com";
+    static final String DEFAULT_URL = "https://alfredo829-dot.github.io/empresa-ia/";
+    static final String SALA_URL = "https://alfredo829-dot.github.io/sala-ia/";
+    TextView title, swEmp, swSala;
     WebView web; ProgressBar prog; TextView err;
 
     String url() {
         String u = new Prefs(this).str("paperclip_url", "").trim();
+        if (u.contains("trycloudflare.com")) u = "";   // 2.0.0: los links de túnel rápido ya no sirven
         return u.isEmpty() ? DEFAULT_URL : u;
     }
 
@@ -48,7 +51,7 @@ public class PaperclipWebActivity extends Activity {
 
         LinearLayout bar = Ui.row(this); bar.setBackgroundColor(Ui.BAR);
         int p = Ui.dp(this, 6); bar.setPadding(p, p, p, p);
-        TextView title = Ui.text(this, "🏢 Paperclip", 16, Color.WHITE); title.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 4), 0);
+        title = Ui.text(this, "🏢 Empresa IA", 16, Color.WHITE); title.setPadding(Ui.dp(this, 8), 0, Ui.dp(this, 4), 0);
         bar.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
         bar.addView(btn("↻", "Recargar", () -> { err.setVisibility(View.GONE); web.reload(); }));
         bar.addView(btn("🔗 URL", "Cambiar URL", this::editUrl));
@@ -56,6 +59,15 @@ public class PaperclipWebActivity extends Activity {
             try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url()))); } catch (Exception e) { Toast.makeText(this, "No hay navegador", Toast.LENGTH_SHORT).show(); }
         }));
         root.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+
+        // 2.0.0: cambio rápido entre Empresa IA y Sala IA
+        LinearLayout sw = Ui.row(this); sw.setBackgroundColor(Ui.BAR); sw.setPadding(p, 0, p, p);
+        swEmp = swBtn("🏢 Empresa IA", () -> open(DEFAULT_URL));
+        swSala = swBtn("🎙️ Sala IA", () -> open(SALA_URL));
+        sw.addView(swEmp, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(0, -2, 1); sl.leftMargin = Ui.dp(this, 6);
+        sw.addView(swSala, sl);
+        root.addView(sw, new LinearLayout.LayoutParams(-1, -2));
 
         prog = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); prog.setMax(100);
         root.addView(prog, new LinearLayout.LayoutParams(-1, Ui.dp(this, 3)));
@@ -83,7 +95,7 @@ public class PaperclipWebActivity extends Activity {
         web.setWebViewClient(new WebViewClient() {
             @Override public void onReceivedError(WebView v, WebResourceRequest req, WebResourceError e) {
                 if (req != null && req.isForMainFrame()) {
-                    err.setText("No se pudo abrir Paperclip 😕\n\nPuede que el link haya cambiado (si se reinició la compu) o que no haya internet.\n\nToca 🔗 URL para pegar el link nuevo, o toca aquí para reintentar.");
+                    err.setText("No se pudo abrir esta página 😕\n\nPuede que no haya internet o que el link no exista.\n\nToca 🔗 URL para pegar el link nuevo, o toca aquí para reintentar.");
                     err.setVisibility(View.VISIBLE);
                 }
             }
@@ -97,6 +109,22 @@ public class PaperclipWebActivity extends Activity {
         root.addView(frame, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
         web.loadUrl(url());
+        markSwitch();
+    }
+
+    void open(String u) { new Prefs(this).put("paperclip_url", u.equals(DEFAULT_URL) ? "" : u); err.setVisibility(View.GONE); web.loadUrl(url()); markSwitch(); }
+    void markSwitch() {
+        if (swEmp == null) return; String u = url();
+        boolean sala = u.startsWith(SALA_URL.substring(0, SALA_URL.length() - 1));
+        boolean emp = u.startsWith(DEFAULT_URL.substring(0, DEFAULT_URL.length() - 1));
+        swEmp.setBackground(Ui.round(emp ? 0xFF5A2E8A : 0x33FFFFFF, Ui.dp(this, 12)));
+        swSala.setBackground(Ui.round(sala ? 0xFF5A2E8A : 0x33FFFFFF, Ui.dp(this, 12)));
+        title.setText(sala ? "🎙️ Sala IA" : emp ? "🏢 Empresa IA" : "🌐 Web");
+    }
+    TextView swBtn(String label, Runnable r) {
+        TextView t = Ui.text(this, label, 14, Color.WHITE); t.setGravity(Gravity.CENTER);
+        t.setPadding(Ui.dp(this, 10), Ui.dp(this, 7), Ui.dp(this, 10), Ui.dp(this, 7));
+        t.setOnClickListener(v -> r.run()); return t;
     }
 
     TextView btn(String label, String desc, Runnable r) {
@@ -111,16 +139,16 @@ public class PaperclipWebActivity extends Activity {
     void editUrl() {
         final EditText in = new EditText(this); in.setSingleLine(true); in.setText(url()); in.setSelection(in.getText().length());
         in.setHint("https://...");
-        new AlertDialog.Builder(this).setTitle("🔗 URL de Paperclip")
+        new AlertDialog.Builder(this).setTitle("🔗 URL")
             .setMessage("Pega aquí el link nuevo si cambió. Déjalo vacío para volver al link original.")
             .setView(in)
             .setPositiveButton("Abrir", (d, w) -> {
                 String u = norm(in.getText().toString());
                 new Prefs(this).put("paperclip_url", u);
                 err.setVisibility(View.GONE);
-                web.loadUrl(url());
+                web.loadUrl(url()); markSwitch();
             })
-            .setNeutralButton("Original", (d, w) -> { new Prefs(this).put("paperclip_url", ""); err.setVisibility(View.GONE); web.loadUrl(url()); })
+            .setNeutralButton("Original", (d, w) -> { new Prefs(this).put("paperclip_url", ""); err.setVisibility(View.GONE); web.loadUrl(url()); markSwitch(); })
             .setNegativeButton("Cancelar", null).show();
     }
 

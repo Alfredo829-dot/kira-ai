@@ -111,7 +111,7 @@ final class ChatVision {
         for (Ai.Msg m : hist) msgs.put(new JSONObject().put("role", m.role.equals("assistant") ? "assistant" : "user").put("content", m.text == null ? "" : m.text));
         msgs.put(new JSONObject().put("role", "user").put("content", new JSONArray().put(new JSONObject().put("type", "text").put("text", ask))
             .put(new JSONObject().put("type", "image_url").put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + img)))));
-        JSONObject body = new JSONObject().put("model", "meta-llama/llama-4-scout-17b-16e-instruct").put("messages", msgs).put("temperature", 0.9).put("max_completion_tokens", 1200);
+        JSONObject body = new JSONObject().put("model", "qwen/qwen3.8-27b").put("messages", msgs).put("temperature", 0.9).put("max_completion_tokens", 1200);
         Map<String, String> h = new HashMap<>(); h.put("Authorization", "Bearer " + key); int[] st = {0};
         String r = Ai.http(Ai.GROQ + "/chat/completions", "POST", h, body.toString(), 45000, st);
         if (st[0] >= 400) throw new Ai.ProvErr("groq", st[0], "");
@@ -123,7 +123,7 @@ final class ChatVision {
         for (Ai.Msg m : hist) msgs.put(new JSONObject().put("role", m.role.equals("assistant") ? "assistant" : "user").put("content", m.text == null ? "" : m.text));
         msgs.put(new JSONObject().put("role", "user").put("content", new JSONArray().put(new JSONObject().put("type", "text").put("text", ask))
             .put(new JSONObject().put("type", "image_url").put("image_url", new JSONObject().put("url", "data:image/jpeg;base64," + img)))));
-        return new JSONObject().put("model", "meta-llama/llama-4-scout-17b-16e-instruct").put("messages", msgs).put("temperature", 0.9).put("max_completion_tokens", 1200).toString();
+        return new JSONObject().put("model", "qwen/qwen3.8-27b").put("messages", msgs).put("temperature", 0.9).put("max_completion_tokens", 1200).toString();
     }
     static String qb(String sys, List<Ai.Msg> hist, String ask, String img) {
         try { return groqBody(sys, hist, ask, img); } catch (Exception e) { return null; }
