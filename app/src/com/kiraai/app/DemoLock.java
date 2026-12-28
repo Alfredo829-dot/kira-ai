@@ -24,7 +24,7 @@ final class DemoLock {
     interface Listener { void onDemo(int state, long leftMs); }
     static final int OK = 0, CHECKING = 1, NEED_NET = 2, LOCKED = 3;
     private final Context c; private final SharedPreferences sp; private final Listener l; private final Handler h = new Handler(Looper.getMainLooper());
-    private final String id; private long used, lastTick, lastPush; private boolean verified, running, checking; private int state = CHECKING;
+    private final String id; private long used, lastTick, lastPush; private boolean verified, running, checking, pushing; private int state = CHECKING;
 
     DemoLock(Context ctx, Listener listener) {
         c = ctx.getApplicationContext(); l = listener; sp = c.getSharedPreferences("demo", Context.MODE_PRIVATE);
@@ -89,9 +89,10 @@ final class DemoLock {
     private void pullAsync() {
         new Thread(() -> { long cloud = read(); if (cloud > 0) h.post(() -> { if (cloud > used) { used = cloud; save(); if (used >= limitMs()) set(LOCKED); else l.onDemo(state, left()); } }); }).start();
     }
-    private void push() {
+    private synchronized void push() {
+        if (pushing) return; pushing = true;   // 2.1: un solo envío a la nube a la vez
         lastPush = SystemClock.elapsedRealtime(); final long v = used;
-        new Thread(() -> { long cloud = read(); if (cloud >= 0 && cloud >= v) return; write(Math.max(v, Math.max(cloud, 0))); }).start();
+        new Thread(() -> { try { long cloud = read(); if (cloud < 0 || cloud < v) write(Math.max(v, Math.max(cloud, 0))); } finally { synchronized (DemoLock.this) { pushing = false; } } }).start();
     }
     /** ms en la nube; 0 si no existe; -1 si no hay conexión/error. */
     private long read() {
@@ -99,7 +100,7 @@ final class DemoLock {
         try {
             k = (HttpURLConnection) new URL(Cfg.DEMO_DB + id).openConnection(); k.setConnectTimeout(10_000); k.setReadTimeout(10_000);
             int code = k.getResponseCode(); if (code == 404) return 0; if (code != 200) return -1;
-            byte[] b = new byte[64]; int n = k.getInputStream().read(b); String s = n <= 0 ? "" : new String(b, 0, n, "UTF-8").trim();
+            byte[] b = new byte[256]; int n = 0, r; java.io.InputStream in = k.getInputStream(); while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r; in.close(); String s = n <= 0 ? "" : new String(b, 0, n, "UTF-8").trim();
             s = s.replaceAll("[^0-9]", ""); if (s.isEmpty()) return 0;
             return Long.parseLong(s.length() > 15 ? s.substring(0, 15) : s);
         } catch (Exception e) { return -1; } finally { if (k != null) k.disconnect(); }

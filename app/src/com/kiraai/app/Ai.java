@@ -19,7 +19,7 @@ import java.util.Random;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Cerebro de Kira: Groq → OpenRouter → Cohere → AIHubMix → Gemini → Pollinations → modelo del cel. */
+/** Cerebro de Kira: SOLO Groq y Gemini (llaves del usuario) → modelo del cel sin internet. */
 public final class Ai {
     public static final class Msg {
         public final String role, text;
@@ -89,7 +89,6 @@ public final class Ai {
 
     // ---------------- proveedores ----------------
     static final String GROQ = "https://api.groq.com/openai/v1", GEM = "https://generativelanguage.googleapis.com/v1beta";
-    static final String POLLI = "https://text.pollinations.ai/openai";
     static final String[] GROQ_PREF = {"openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"};   // 2.0.0: quitados qwen3-32b y kimi-k2 (ya no existen en Groq)
     static final String[] GROQ_ADULT = {"qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b"};   // 2.0.0
     static final String[] GEM_PREF = {"gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-3.8-flash"};   // 2.0.0: primero los rápidos; 2.5-flash ya no está disponible y 3.6 se tardaba
@@ -97,21 +96,15 @@ public final class Ai {
     public static final String[][] OPENAI_PROVS = {
         // id, nombre, base, máximo de llaves, link para sacar llave, modelos...
         {"groq", "Groq", GROQ, "5", "https://console.groq.com/keys"},
-        {"openrouter", "OpenRouter", "https://openrouter.ai/api/v1", "2", "https://openrouter.ai/settings/keys"},
-        {"cohere", "Cohere", "https://api.cohere.com/compatibility/v1", "1", "https://dashboard.cohere.com/api-keys"},
-        {"aihubmix", "AIHubMix", "https://aihubmix.com/v1", "1", "https://console.aihubmix.com/workspaces/default/keys"},
     };
     static String[] models(String prov, boolean adult) {
         switch (prov) {
             case "groq": return adult ? GROQ_ADULT : GROQ_PREF;
-            case "openrouter": return new String[]{"openrouter/free", "google/gemma-4-31b-it:free", "nvidia/nemotron-3-ultra-550b-a55b:free"};
-            case "cohere": return new String[]{"command-a-03-2025", "command-r-plus-08-2024", "command-r-08-2024"};
-            case "aihubmix": return new String[]{"gemma-4-31b-it-free", "glm-4.7-flash-free", "mimo-v2-flash-free"};
         }
         return new String[0];
     }
-    static String base(String prov) { for (String[] p : OPENAI_PROVS) if (p[0].equals(prov)) return p[2]; return prov.equals("polli") ? POLLI : GROQ; }
-    public static String provName(String prov) { for (String[] p : OPENAI_PROVS) if (p[0].equals(prov)) return p[1]; return prov.equals("gemini") ? "Gemini" : prov.equals("polli") ? "Pollinations" : "Servidor"; }
+    static String base(String prov) { return GROQ; }   // 2.1: único proveedor tipo OpenAI = Groq
+    public static String provName(String prov) { return prov.equals("gemini") ? "Gemini" : "Groq"; }
 
     private static final Map<String, Integer> rr = new HashMap<>();
     private static final Map<String, Long> cooldown = new HashMap<>();
@@ -125,7 +118,7 @@ public final class Ai {
         return null;
     }
     static synchronized boolean cooling(String k, long now) { Long u = cooldown.get(k); return u != null && u > now; }
-    static synchronized void cool(String k) { cooldown.put(k, System.currentTimeMillis() + 60_000); }
+    static synchronized void cool(String k) { long now = System.currentTimeMillis(); cooldown.entrySet().removeIf(e -> e.getValue() < now); cooldown.put(k, now + 60_000); }   // 2.1: poda de descansos vencidos
     public static synchronized int coolingCount(List<String> keys) {
         int n = 0; long now = System.currentTimeMillis();
         for (String k : keys) { Long u = cooldown.get(k); if (u != null && u > now) n++; } return n;
@@ -141,7 +134,7 @@ public final class Ai {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod(method); c.setConnectTimeout(5000); c.setReadTimeout(timeoutMs);   // 1.8.3
         java.util.Set<HttpURLConnection> bag = CONNS.get(); if (bag != null) bag.add(c);
-        c.setRequestProperty("User-Agent", "KiraAI/1.5 (Android)");
+        c.setRequestProperty("User-Agent", "Cielo/2.1 (Android)");
         for (Map.Entry<String, String> e : h.entrySet()) c.setRequestProperty(e.getKey(), e.getValue());
         if (body != null) {
             c.setDoOutput(true); c.setRequestProperty("Content-Type", "application/json");
@@ -150,8 +143,8 @@ public final class Ai {
         int s = c.getResponseCode(); status[0] = s;
         InputStream is = s >= 400 ? c.getErrorStream() : c.getInputStream();
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        if (is != null) { byte[] b = new byte[8192]; int n; while ((n = is.read(b)) > 0) bo.write(b, 0, n); is.close(); }
-        c.disconnect();
+        try { if (is != null) { byte[] b = new byte[8192]; int n; while ((n = is.read(b)) > 0) { bo.write(b, 0, n); if (bo.size() > 2_000_000) break; } } }   // 2.1: tope de respuesta
+        finally { if (is != null) try { is.close(); } catch (Exception ignored) { } c.disconnect(); if (bag != null) bag.remove(c); }
         return bo.toString("UTF-8");
     }
 
@@ -208,21 +201,19 @@ public final class Ai {
                 if (!o.smart && !o.json && !model.contains("lite")) gc.put("thinkingConfig", new JSONObject().put("thinkingBudget", 0));   // 1.8.3: sin pensar en chat normal
                 body.put("generationConfig", gc);
             } else {
-                url = prov.equals("polli") ? POLLI : base(prov) + "/chat/completions";
+                url = base(prov) + "/chat/completions";
                 if (key != null && !key.isEmpty()) h.put("Authorization", "Bearer " + key);
-                if (prov.equals("openrouter")) { h.put("HTTP-Referer", "https://github.com/Alfredo829-dot/kira-ai"); h.put("X-Title", "Kira AI"); }
                 JSONArray arr = new JSONArray().put(new JSONObject().put("role", "system").put("content", sys));
                 for (Msg m : msgs) arr.put(new JSONObject().put("role", m.role).put("content", m.text == null ? "" : m.text));
                 body.put("model", model).put("messages", arr).put("temperature", o.temp);
-                if (!prov.equals("polli")) body.put("top_p", o.smart ? 0.9 : 0.94);
-                if (!prov.equals("polli") && !o.smart && !o.json) { body.put("frequency_penalty", 0.3); body.put("presence_penalty", 0.3); }   // 1.9.1: menos frases repetidas
-                if (prov.equals("groq")) body.put("max_completion_tokens", max); else if (!prov.equals("polli")) body.put("max_tokens", max);
-                if (prov.equals("polli")) body.put("private", true);
-                if (o.json && !prov.equals("polli") && !prov.equals("cohere")) body.put("response_format", new JSONObject().put("type", "json_object"));
+                body.put("top_p", o.smart ? 0.9 : 0.94);
+                if (!o.smart && !o.json) { body.put("frequency_penalty", 0.3); body.put("presence_penalty", 0.3); }   // 1.9.1: menos frases repetidas
+                body.put("max_completion_tokens", max);
+                if (o.json) body.put("response_format", new JSONObject().put("type", "json_object"));
                 if (prov.equals("groq") && model.contains("gpt-oss")) body.put("reasoning_effort", "low");
                 if (prov.equals("groq") && model.contains("qwen")) body.put("reasoning_format", "hidden");
             }
-            resp = http(url, "POST", h, body.toString(), prov.equals("polli") ? 45000 : o.timeout, st);
+            resp = http(url, "POST", h, body.toString(), o.timeout, st);
         } catch (java.net.SocketTimeoutException e) { throw new ProvErr(prov, 408, "tardó demasiado");
         } catch (Exception e) { throw new ProvErr(prov, 0, "sin conexión"); }
         if (st[0] >= 400) {
@@ -270,13 +261,11 @@ public final class Ai {
                     if (!low.matches(".*(flash|pro).*") || low.matches(".*(image|tts|audio|live|embed).*")) continue;
                 } else {
                     if (low.matches(".*(whisper|tts|guard|embed|playai|orpheus|compound|safeguard|rerank).*")) continue;
-                    if (prov.equals("openrouter") && !low.endsWith(":free")) continue;
-                    if (prov.equals("aihubmix") && !low.endsWith("-free")) continue;
                     if (prov.equals("groq") && low.matches(".*(vision|scout|maverick|-vl|vl-|llava|qwen.*vl).*")) continue;
                 }
                 out.add(id);
             }
-            p.raw().edit().putString(ck, new JSONArray(out).toString()).putLong(ck + "_t", System.currentTimeMillis()).apply();
+            if (!out.isEmpty()) p.raw().edit().putString(ck, new JSONArray(out).toString()).putLong(ck + "_t", System.currentTimeMillis()).apply();   // 2.1: no cachear lista vacía
         } catch (Exception ignored) { }
         return out;
     }
@@ -343,14 +332,6 @@ public final class Ai {
         throw last != null ? last : new ProvErr("gemini", 404, "sin modelos");
     }
 
-    private static Result viaPolli(String sys, List<Msg> msgs, Opts o) throws ProvErr {
-        String t = clean(call("polli", null, "openai", sys, msgs, o));
-        if (reject(o, t)) { ProvErr e = new ProvErr("polli", 200, "se negó"); e.refusal = true; throw e; }
-        Result r = new Result(); r.text = t; r.via = "Pollinations (sin llave)"; return r;
-    }
-
-
-
     /** Modelo en el cel (sin internet). Si la respuesta suena a bot la vuelve a generar. */
     private static Result viaLocal(Context ctx, Opts o, List<Msg> msgs) throws ProvErr {
         String sys = o.localSys != null ? o.localSys : Brain.systemLocal(ctx);
@@ -367,7 +348,7 @@ public final class Ai {
         Result r = new Result(); r.text = text; String id = Llm.active(ctx); r.via = "📴 Local · " + (id == null ? "" : Llm.model(id)[1].replaceAll("^\\S+ ", "")); r.local = true; return r;
     }
 
-    /** Cadena: Groq → OpenRouter → Cohere → AIHubMix → Gemini → Pollinations (sin llave) → modelo del cel. Sin internet o "Solo local": directo al modelo del cel. */
+    /** Cadena: SOLO Groq y Gemini (se turnan las llaves) → modelo del cel. Sin internet o "Solo local": directo al modelo del cel. */
     public static Result complete(Context ctx, String sys, List<Msg> msgs, Opts o) throws ProvErr {
         Prefs p = new Prefs(ctx); List<String> errs = new ArrayList<>(); ProvErr last = null;
         boolean local = !o.json && Llm.ready(ctx);
@@ -414,7 +395,6 @@ public final class Ai {
         }
         List<String> gem = p.geminiKeys();
         if (net && !offErr && !gem.isEmpty() && !rotated183) { try { Result r = viaGemini(ctx, gem, sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); if (e.status == 0) offErr = true; } }
-        if (net && !offErr && p.raw().getBoolean("polli", true)) { try { Result r = viaPolli(sysCur, msgs, o); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
         if (local) { try { Result r = viaLocal(ctx, o, msgs); r.errs.addAll(errs); return r; } catch (ProvErr e) { last = e; errs.add(errText(e)); } }
         if (o.lastRejected != null) { Result r = new Result(); r.text = o.lastRejected; r.via = "último intento"; r.errs.addAll(errs); return r; }
         if (last == null) throw new ProvErr("none", -1, !net ? "sin internet" + (Llm.supported() ? " y sin modelo local bajado (Ajustes → Kira sin internet)" : "") : "sin llaves");

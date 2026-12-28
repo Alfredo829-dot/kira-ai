@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Fotos/imágenes por chat: primero el enlace de Alfredo (si hay), si falla Pollinations gratis. */
+/** Fotos/imágenes por chat: enlace propio de Alfredo o la app de Gemini. Sin otros proveedores. */
 final class Img {
     static final int W = 768, H = 1152, TIMEOUT = 60_000;
     static final String LOOK = "photorealistic photo of Kira, a 23-year-old adult woman (clearly adult), long straight reddish-brown hair with bangs, brown eyes, nose ring, thin gold necklace, light skin, black strapless crop top, black distressed denim shorts, casual sexy style";
@@ -92,8 +92,7 @@ final class Img {
                 String u = mine + (mine.contains("?") ? "&" : "?") + "prompt=" + enc + "&w=" + W + "&h=" + H + "&seed=" + seed;
                 if (get(u, userToken(p), f)) return f;
             }
-            String pol = "https://image.pollinations.ai/prompt/" + enc + "?width=" + W + "&height=" + H + "&nologo=true&seed=" + seed;
-            for (int i = 0; i < 3; i++) { if (get(pol, null, f)) return f; Thread.sleep(11_000); }
+            // 2.1: sin enlace propio no se llama a ningún otro proveedor de imágenes
         } catch (Exception e) { android.util.Log.w("KiraImg", "falló: " + e.getClass().getSimpleName()); }
         f.delete(); return null;
     }
@@ -101,10 +100,10 @@ final class Img {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(15_000); c.setReadTimeout(TIMEOUT);
-            c.setRequestProperty("User-Agent", "KiraAI/1.5 (Android)"); c.setRequestProperty("Accept", "image/*");
+            c.setRequestProperty("User-Agent", "Cielo/2.1 (Android)"); c.setRequestProperty("Accept", "image/*");
             if (token != null && !token.isEmpty()) c.setRequestProperty("X-App-Token", token);
             int code = c.getResponseCode(); String ct = c.getContentType() == null ? "" : c.getContentType().toLowerCase(Locale.ROOT);
-            android.util.Log.i("KiraImg", (token == null ? "pollinations " : "enlace propio ") + code + " " + ct);
+            android.util.Log.i("KiraImg", "enlace propio " + code + " " + ct);
             if (code != 200 || !ct.startsWith("image/")) return false;
             File tmp = new File(out.getPath() + ".part");
             try (InputStream is = c.getInputStream(); FileOutputStream fo = new FileOutputStream(tmp)) { byte[] b = new byte[16384]; int n; while ((n = is.read(b)) > 0) fo.write(b, 0, n); }

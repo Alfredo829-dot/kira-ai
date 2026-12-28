@@ -15,7 +15,7 @@ final class Cfg {
     static String DEMO_DB = "https://textdb.dev/api/data/";
     /** Sal para el id anónimo de la demo (build.sh la mete desde ~/.keystores/kira-demo-salt; no va en el repo). */
     static String DEMO_SALT = "kira-demo";
-    /** Enlace de imágenes de Alfredo (GET ?prompt=&w=&h=&seed= con header X-App-Token). Vacío = directo a Pollinations.
+    /** Enlace de imágenes de Alfredo (GET ?prompt=&w=&h=&seed= con header X-App-Token). Vacío = usa la app de Gemini para las fotos.
      *  También se puede pegar en Ajustes → "Enlace de imágenes" (eso manda sobre este valor). */
     static String IMG_URL = "";
     static String IMG_TOKEN = "";

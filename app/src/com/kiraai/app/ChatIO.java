@@ -31,7 +31,7 @@ final class ChatIO {
     // ---------- exportar ----------
     static String toTxt(List<Msg> l) {
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US);
-        StringBuilder sb = new StringBuilder("Kira AI — conversación exportada\n\n");
+        StringBuilder sb = new StringBuilder("Cielo — conversación exportada\n\n");
         for (Msg m : l) {
             if (m.role.equals("system")) continue;
             String who = m.role.equals("user") ? "Tú" : "Kira";
@@ -43,7 +43,7 @@ final class ChatIO {
     }
 
     static String toJson(android.content.Context c, List<Msg> l) throws Exception {
-        JSONObject root = new JSONObject(); root.put("app", MAGIC); root.put("version", 1); root.put("exported", System.currentTimeMillis());
+        JSONObject root = new JSONObject(); root.put("app", MAGIC); root.put("version", 2); root.put("appName", "Cielo"); root.put("exported", System.currentTimeMillis());
         JSONArray a = new JSONArray();
         for (Msg m : l) {
             if (m.role.equals("system")) continue;
@@ -74,14 +74,17 @@ final class ChatIO {
     static List<Msg> parseJson(android.content.Context c, String s) throws Exception {
         JSONArray a = s.startsWith("[") ? new JSONArray(s) : new JSONObject(s).getJSONArray("messages");
         List<Msg> out = new ArrayList<>();
-        for (int i = 0; i < a.length(); i++) {
+        for (int i = 0; i < a.length() && out.size() < 400; i++) {   // 2.1: tope de mensajes importados
             JSONObject o = a.getJSONObject(i); Msg m = new Msg();
             m.role = o.optString("r", o.optString("role", "assistant")); if (!m.role.equals("user")) m.role = m.role.equals("system") ? "system" : "assistant";
-            m.text = o.optString("x", o.optString("text", "")); m.t = o.optLong("t", 0);
+            m.text = o.optString("x", o.optString("text", "")); if (m.text.length() > 20000) m.text = m.text.substring(0, 20000); m.t = o.optLong("t", 0);
             m.via = o.has("v") ? o.optString("v") : null; m.reac = o.has("re") ? o.optString("re") : null; m.src = o.has("src") ? o.optString("src") : null;
             String b64 = o.optString("img64", "");
-            if (!b64.isEmpty()) {
-                try { byte[] b = Base64.decode(b64, Base64.DEFAULT); String key = "i" + System.currentTimeMillis() + i; java.io.FileOutputStream fo = new java.io.FileOutputStream(Img.file(c, key)); fo.write(b); fo.close(); m.img = key; } catch (Exception ignored) { }
+            if (!b64.isEmpty() && b64.length() < 6_000_000) {
+                try { byte[] b = Base64.decode(b64, Base64.DEFAULT);
+                    boolean imgOk = b.length > 12 && ((b[0] == (byte)0xFF && b[1] == (byte)0xD8) || (b[0] == (byte)0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') || (b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F'));
+                    if (imgOk) { String key = "i" + System.currentTimeMillis() + "_" + i + "_" + Math.abs(java.util.Arrays.hashCode(b) % 100000); try (java.io.FileOutputStream fo = new java.io.FileOutputStream(Img.file(c, key))) { fo.write(b); } m.img = key; }
+                } catch (Exception ignored) { }
             }
             if (m.img == null && o.has("im") && !"foto perdida".equals(m.via)) m.via = "foto perdida";   // la foto venía pero no se pudo restaurar
             if (m.role.equals("system")) continue;
@@ -104,7 +107,7 @@ final class ChatIO {
                 String tx = m.group(3);
                 if (tx.startsWith("[foto]")) { tx = tx.substring(6).trim(); cur.via = "foto perdida"; if (tx.isEmpty()) tx = "[foto]"; }
                 cur.text = tx; out.add(cur);
-            } else if (cur != null && !line.trim().isEmpty() && !line.startsWith("Kira AI —")) {
+            } else if (cur != null && !line.trim().isEmpty() && !line.startsWith("Kira AI —") && !line.startsWith("Cielo —")) {
                 cur.text = cur.text + "\n" + line.trim();
             }
         }
@@ -122,7 +125,7 @@ final class ChatIO {
     /** Proveedor mínimo para compartir el archivo exportado (content://<paquete>.share/<nombre>). */
     public static final class ShareProvider extends ContentProvider {
         @Override public boolean onCreate() { return true; }
-        private File f(Uri u) { String n = u.getLastPathSegment(); if (n == null || n.contains("..") || n.contains("/")) n = "kira.txt"; File d = new File(getContext().getCacheDir(), "share"); d.mkdirs(); return new File(d, n); }
+        private File f(Uri u) { String n = u.getLastPathSegment(); if (n == null || !n.matches("[A-Za-z0-9._-]{1,80}")) n = "kira.txt"; File d = new File(getContext().getCacheDir(), "share"); d.mkdirs(); return new File(d, n); }   // 2.1: nombre seguro
         @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException { return ParcelFileDescriptor.open(f(u), ParcelFileDescriptor.MODE_READ_ONLY); }
         @Override public String getType(Uri u) { String n = String.valueOf(u.getLastPathSegment()); return n.endsWith(".json") ? "application/json" : "text/plain"; }
         @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) {

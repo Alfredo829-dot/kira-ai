@@ -40,8 +40,7 @@ public class SettingsActivity extends Screen {
         }
         header("🔑 Gemini (respaldo, hasta 4)", "https://aistudio.google.com/app/apikey");
         for (int i = 0; i < 4; i++) keyFields.add(keyField("Llave Gemini " + (i + 1) + "  (AIza…)", Prefs.keyName("gemini", i)));
-        sw("🆓 Si no hay llaves o todas fallan: Pollinations gratis sin llave", "polli", true, false);
-        note("Orden: Groq → OpenRouter → Cohere → AIHubMix → Gemini → Pollinations. Pollinations es más lento y básico, pero no pide llave.");
+        note("Solo Groq y Gemini: se turnan tus llaves; si una llega al límite descansa y sigue la otra. Sin llaves, Kira contesta con el modelo sin internet si lo bajaste.");
 
         // ---------- voz (1.5.4) ----------
         header("🔊 Voz de Kira (Gemini)", "https://aistudio.google.com/app/apikey");
@@ -101,14 +100,14 @@ public class SettingsActivity extends Screen {
 
         // ---------- fotos ----------
         body.addView(Ui.title(this, "📸 Fotos por chat"));
-        note("Pídele \"mándame una foto tuya\" o \"hazme una imagen de…\". Si pegas aquí tu enlace de imágenes, Kira lo usa primero; si está vacío o falla, usa Pollinations gratis.");
+        note("Pídele \"mándame una foto tuya\" o \"hazme una imagen de…\". Con tu enlace de imágenes Kira la manda directo; si no, usa la app de Gemini. Sin otros proveedores.");
         imgUrl = field("Enlace de imágenes (https://…)"); imgUrl.setText(p.str("img_url", ""));
         keyFields.add(keyField("Clave del enlace", "img_token"));
         if (!Cfg.DEMO) {
             note("Motor de fotos:");
             final Button bLink = Ui.button(this, "", 0xFF3A3340), bGem = Ui.button(this, "", 0xFF3A3340);
             final Runnable paint = () -> { boolean gem = p.str("photo_engine", "link").equals("gemini");
-                bLink.setText((gem ? "○" : "◉") + "  Mi enlace / Pollinations"); bGem.setText((gem ? "◉" : "○") + "  Gemini (mi app)");
+                bLink.setText((gem ? "○" : "◉") + "  Mi enlace de imágenes"); bGem.setText((gem ? "◉" : "○") + "  Gemini (mi app)");
                 bLink.setBackground(Ui.round(gem ? 0xFF2A2530 : 0xFF6A2BB0, Ui.dp(this, 14))); bGem.setBackground(Ui.round(gem ? 0xFF6A2BB0 : 0xFF2A2530, Ui.dp(this, 14))); };
             bLink.setOnClickListener(v -> { p.put("photo_engine", "link"); paint.run(); });
             bGem.setOnClickListener(v -> { p.put("photo_engine", "gemini"); paint.run(); });
@@ -116,6 +115,11 @@ public class SettingsActivity extends Screen {
             body.addView(bLink, Ui.lpm(this, -1, -2, 6)); body.addView(bGem, Ui.lpm(this, -1, -2, 6));
             note("Con \"Gemini (mi app)\": le pides la foto a Kira en el chat, ella te contesta, el prompt se copia y se abre tu app de Gemini (con tu cuenta de Google). Ahí generas la foto y la compartes → \"Kira AI\". Kira la pone en el chat como si te la hubiera mandado ella.");
         }
+
+        body.addView(Ui.title(this, "🌌 Cielo 2.1"));
+        note("Chat con Kira estilo WhatsApp: humores, memoria, fotos, voz, exportar/importar, Empresa IA y Sala IA, demo de 30 min y modelo sin internet. Tus llaves y tu chat viven solo en tu cel.");
+        Button vozCache = Ui.button(this, "🧹 Borrar audios de voz guardados", 0xFF3A3340); body.addView(vozCache, Ui.lpm(this, -1, -2, 8));
+        vozCache.setOnClickListener(v -> { Voz.stop(); Voz.clearCache(this); Toast.makeText(this, "Audios de voz borrados ✅", Toast.LENGTH_SHORT).show(); });
 
         saveBtn = Ui.button(this, "💾 Guardar", 0xFF8A2BE2); saveBtn.setTextSize(17);
         body.addView(saveBtn, Ui.lpm(this, -1, -2, 22));
@@ -150,7 +154,7 @@ public class SettingsActivity extends Screen {
     private final Runnable localTick = new Runnable() { @Override public void run() { refreshLocal(); Llm.Dl d = Llm.dl(); if ("run".equals(d.state)) h.postDelayed(this, 700); } };
     private void localSection() {
         body.addView(Ui.title(this, "📴 Kira sin internet"));
-        note("Un modelo de lenguaje que corre DENTRO de tu cel (llama.cpp + Qwen2.5 sin censura, solo adultos). Se baja una vez (usa WiFi) y no viene en el APK. Con internet Kira usa tus llaves/Pollinations; sin internet o si todo falla, contesta con este modelo, ya sin mandar nada fuera.");
+        note("Un modelo de lenguaje que corre DENTRO de tu cel (llama.cpp + Qwen2.5 sin censura, solo adultos). Se baja una vez (usa WiFi) y no viene en el APK. Con internet Kira usa tus llaves de Groq/Gemini; sin internet o si todo falla, contesta con este modelo, ya sin mandar nada fuera.");
         localState = Ui.text(this, "", 14, Ui.LILAC); body.addView(localState);
         localBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal); localBar.setMax(1000); localBar.setVisibility(android.view.View.GONE); body.addView(localBar, Ui.lp(-1, -2));
         for (final String[] m : Llm.MODELS) {
@@ -280,7 +284,7 @@ public class SettingsActivity extends Screen {
                 for (int i = 0; i < ks.size(); i++) { String r = Ai.testKey(pv[0], ks.get(i)); sb.append(pv[1]).append(ks.size() > 1 ? " " + (i + 1) : "").append(": ").append(r == null ? "✅ sirve" : "❌ " + r).append('\n'); } }
             List<String> g = p.geminiKeys();
             for (int i = 0; i < g.size(); i++) { String r = Ai.testKey("gemini", g.get(i)); sb.append("Gemini ").append(i + 1).append(": ").append(r == null ? "✅ sirve" : "❌ " + r).append('\n'); }
-            if (sb.length() == 0) sb.append("No hay llaves guardadas todavía (Kira usa Pollinations gratis mientras).");
+            if (sb.length() == 0) sb.append("No hay llaves guardadas todavía. Pega una de Groq o Gemini.");
             runOnUiThread(() -> { b.setEnabled(true); b.setText("🧪 Probar mis llaves"); new AlertDialog.Builder(this).setTitle("Resultado").setMessage(sb.toString().trim()).setPositiveButton("Ok", null).show(); });
         }).start();
     }

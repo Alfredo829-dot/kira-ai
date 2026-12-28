@@ -95,7 +95,7 @@ final class Voz {
         state(ls, LOADING);
         EX.execute(() -> {
             try {
-                File f = new File(cacheDir(ctx), h + ".wav");
+                String voiceNow = p.str("voz_id", DEF_VOICE); File f = new File(cacheDir(ctx), h + "-" + sha(voiceNow == null ? DEF_VOICE : voiceNow).substring(0, 8) + ".wav");   // 2.1: caché por voz, no se mezcla si cambia
                 if (f.exists() && f.length() > 100) log("caché ✓ " + f.length() + " B");
                 else {
                     byte[] wav = fetch(ctx, p, key, text);

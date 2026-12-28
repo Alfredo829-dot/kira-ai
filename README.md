@@ -1,13 +1,25 @@
-# Kira AI 😈💜
+# Cielo 🌌 · Kira AI 😈💜
 
-App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp oscuro. **Puro chat.** Sin servidor propio: llama directo a proveedores gratis con TUS llaves (cifradas solo en tu cel). Ninguna llave va en este repo ni en el APK.
+App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp oscuro. Sin servidor propio: llama directo a proveedores gratis con TUS llaves (cifradas solo en tu cel). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** [Releases](../../releases) → `KiraAI-1.5.4.apk` (completa) y `KiraAI-Demo-1.5.4.apk` (demo de 30 min). Las anteriores siguen ahí.
+**Descarga:** [Releases](../../releases) → APK completa y demo de 30 min (la versión vigente del código es **2.1.0**; compila con `app/build.sh`).
+
+## Nuevo en 2.1.0 — actualización completa, sin quitar nada
+Se queda todo: chat estilo WhatsApp con video de fondo, humores, memoria/recuerdos, fotos por chat (enlace propio o app de Gemini) y fotos que tú le mandas, voz de Kira (Gemini), exportar/importar conversación (.txt/.json con fotos), compartir hacia la app, juegos, modo inteligente y modo Evil, recordatorios/pendientes, **Empresa IA y Sala IA dentro de la app**, demo de 30 min con candado y **Kira sin internet** (modelo local 1.5B/3B).
+- **Borrador que no se pierde:** lo que estabas escribiendo sobrevive cerrar la app.
+- **Chat ligero con historial largo:** se dibujan los últimos 140 mensajes y hay botón «Ver mensajes anteriores»; el historial completo sigue guardado, buscar y exportar usan todo.
+- **Estabilidad:** al cerrar se apagan hilos, voz, modelo local y avisos colgados; respuestas de proveedores con tope de tamaño; descansos de llaves podados; no se cachea una lista de modelos vacía.
+- **Importar seguro:** tope de 400 mensajes, textos recortados, fotos del respaldo validadas (JPEG/PNG/WebP) y nombre de archivo compartido seguro. Exportar ahora es v2 (sigue importando respaldos viejos y .txt de Kira AI).
+- **Voz:** caché de audio separada por voz y botón en Ajustes para borrar los audios guardados.
+- **Demo:** un solo envío del contador a la nube a la vez y lectura acotada.
+- **Modelo sin internet:** reanuda solo si el servidor confirma el punto exacto, no se pasa del tamaño esperado, sincroniza antes de renombrar y borra parciales corruptos.
+- Ajustes muestra «Cielo 2.1» con resumen de la app.
+- **Solo Gemini y Groq:** fuera OpenRouter, Cohere, AIHubMix y Pollinations (texto e imágenes). Sin llaves, queda el modelo sin internet.
 
 ## Nuevo en 1.5 — puro chat
 **Se quitó** (pesaba, fallaba o pedía cosas de paga): voz (TTS, micrófono, zip de voz sherpa), visión / mandar fotos o archivos, Ojos (captura de pantalla), Manos (accesibilidad), llamadas, recordatorios/alarma, notas, dibujar con botón, stickers viejos, gestos 2D/3D, servidor y modo multiagente. Permisos: solo INTERNET, ACCESS_NETWORK_STATE y guardar en galería (Android ≤ 9). APK: 14 MB → 3.5 MB.
 
-**Se quedó:** chat, humores (cambian voz y brillo), filtro Humano (jerga MX, sin frases de bot, nada de inglés), recuerdos que aprende solos, cadena Groq → OpenRouter → Cohere → AIHubMix → Gemini → Pollinations (sin llave), Kira sin internet (llama.cpp), Ajustes mínimos.
+**Se quedó:** chat, humores (cambian voz y brillo), filtro Humano (jerga MX, sin frases de bot, nada de inglés), recuerdos que aprende solos, cadena Groq/Gemini (en 2.1 quedaron solo esos dos), Kira sin internet (llama.cpp), Ajustes mínimos.
 
 **Nuevo:**
 - Look realista: pelo largo morado/negro con fleco y coleta alta, ojos morados, sin máscara, choker, top tipo arnés, short negro con raya blanca, guantes sin dedos, tatuajes de dragón, fondo morado oscuro.
@@ -38,9 +50,8 @@ App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp os
 
 ## Nuevo en 1.5.1
 - **Fotos que sí llegan:** detección amplia en jerga MX (foto, fotito, fotitos, imagen, pic, selfie, retrato, con o sin acentos): "mándame/pásame/regálame/enséñame/me mandas una foto", "una foto tuya porfa", "quiero verte", "cómo te ves", "cómo estás vestida", "muéstrame cómo andas", "algo visual tuyo"… 2a capa: si el modelo contesta sin mandar foto, la app le pide la etiqueta oculta **[FOTO: escena en inglés]**; si él pidió ver algo y el modelo no la puso (o contestó "imagínate…" / se negó), la app igual genera la foto. La etiqueta nunca se ve en el chat. Si falla, reintenta una vez y luego lo dice en personaje.
-- **Motor de fotos** (solo versión completa) en Ajustes → 📸 Fotos por chat: **◉ Mi enlace / Pollinations** (de siempre) o **◉ Gemini (mi app)**. Con Gemini: Kira contesta ("sale, ahorita te la paso 😏"), el prompt (tu pedido + look fijo de Kira, adulta de 23) se copia y se abre la app oficial de Gemini (com.google.android.apps.bard) con el texto; si no está instalada, abre https://gemini.google.com/app en el navegador. Aviso: "Prompt copiado, pégalo si no aparece". Solo apps oficiales, sin API no oficial ni cookies.
+- **Motor de fotos** (solo versión completa) en Ajustes → 📸 Fotos por chat: **◉ Mi enlace de imágenes** o **◉ Gemini (mi app)**. Con Gemini: Kira contesta ("sale, ahorita te la paso 😏"), el prompt (tu pedido + look fijo de Kira, adulta de 23) se copia y se abre la app oficial de Gemini (com.google.android.apps.bard) con el texto; si no está instalada, abre https://gemini.google.com/app en el navegador. Aviso: "Prompt copiado, pégalo si no aparece". Solo apps oficiales, sin API no oficial ni cookies.
 - **Kira recibe fotos compartidas:** en Gemini (o galería) → Compartir → **Kira AI**. La foto aparece en el chat como mensaje DE Kira con una frase corta ("mira nomás 📸"), se guarda en el historial; tócala para verla completa o guardarla. Acepta varias (SEND_MULTIPLE, máx 4).
-- Pollinations ahora a veces contesta 402 "Free limit reached" (1 imagen cada 45 s) o 503: la app no usa esas imágenes de aviso, reintenta.
 
 ## Fotos: tu propio enlace (opcional)
 Ajustes → 📸 Fotos por chat → **Enlace de imágenes** y **Clave del enlace** (oculta, cifrada). O de fábrica en `Cfg.IMG_URL` / `Cfg.IMG_TOKEN` (build.sh los toma de `~/.keystores/kira-img-url` y `kira-img-token`, fuera del repo).
@@ -50,7 +61,7 @@ GET {IMG_URL}?prompt=<urlencoded>&w=768&h=1152&seed=<int>
 Header: X-App-Token: {IMG_TOKEN}
 OK = HTTP 200 con cuerpo image/*   (cualquier otra cosa = falla)
 ```
-Vacío o falla → directo a `https://image.pollinations.ai/prompt/<prompt>?width=768&height=1152&nologo=true&seed=…` (3 intentos, ~60 s máx). Pollinations a ratos da 503 "at its limit"; por eso reintenta cada 11 s.
+Vacío o falla → no se llama a ningún otro proveedor: usa el motor **Gemini (mi app)**.
 
 ## Cambiar el video de Kira (1 paso)
 Con tus 4 clips:
@@ -76,7 +87,7 @@ Igual que la completa, pero se apaga sola tras **30 min de uso real** (solo cuen
 
 ## Compilar
 `app/build.sh` (sin Gradle; aapt2 + javac + d8 + apksigner, firma alfredo-release):
-`./build.sh` → `KiraAI-1.5.0.apk` · `DEMO=1 ./build.sh` → `KiraAI-Demo-1.5.0.apk` · `TEST=1 ABIS=x86_64 ./build.sh` → solo emulador (ganchos adb, no subir).
+`./build.sh` → `KiraAI-2.1.0.apk` · `DEMO=1 ./build.sh` → `KiraAI-Demo-2.1.0.apk` · `TEST=1 ABIS=x86_64 ./build.sh` → solo emulador (ganchos adb, no subir).
 
 # Historial
 ## Nuevo en 1.4 — más humana + funciona sin internet
@@ -112,20 +123,19 @@ Igual que la completa, pero se apaga sola tras **30 min de uso real** (solo cuen
 - **Más intensa y humana**: 9 humores (traviesa, intensa, tierna, sarcástica, misteriosa, celosa, mandona, chismosa o auto), modo intenso y barra de intensidad +18, aprende lo que te gusta y lo que no. Siempre adulta de 23; si sale algo de menores el +18 se apaga solo.
 - **Kira viva**: respira, se mece, parpadea y le brillan los ojos; partículas según el tema; puntitos de "escribiendo"; burbujas que entran animadas; reacciones con estallido de emojis. Se puede apagar la animación (ahorra batería).
 - **7 temas** de fondo (Kira igualita): noche, neón rosa, rojo pasión, lluvia, oro, bosque, nieve.
-- **Barra de herramientas**: Humor, Juegos (8: verdad o reto, qué prefieres, adivina la peli, 20 preguntas, trivia, historia en cadena, batalla de rimas, reto del día), Sorpréndeme, Dibujar (Pollinations, gratis sin llave), Investigar (Wikipedia/DuckDuckGo con fuente), Notas, Recuérdame (notificación a la hora exacta, sobrevive reinicio), Tema.
+- **Barra de herramientas**: Humor, Juegos (8: verdad o reto, qué prefieres, adivina la peli, 20 preguntas, trivia, historia en cadena, batalla de rimas, reto del día), Sorpréndeme, Dibujar, Investigar (Wikipedia/DuckDuckGo con fuente), Notas, Recuérdame (notificación a la hora exacta, sobrevive reinicio), Tema.
 - **Stickers propios de Kira** (9) y reacciones ❤️😂😈🔥😮😢; Kira también te reacciona y manda stickers.
 - Mantén presionada una burbuja: reaccionar, copiar, compartir, leer en voz alta, guardar como recuerdo, otra respuesta, guardar imagen, borrar.
 - Kira te escribe sola (saludo si regresas tras 3 h, y si te quedas callado 4 min).
 - Buscar en el chat y exportarlo a texto.
 - **Voz neural mexicana sin internet** (sherpa-onnx + Piper es_MX, se baja una vez ~23 MB desde Ajustes) y micrófono dentro de la app sin pitido.
-- Más proveedores gratis: Groq x5 → OpenRouter x2 → Cohere → AIHubMix → Gemini x4 → servidor → Pollinations (sin llave).
+- Llaves: Groq x5 y Gemini x4 (en 2.1 quedaron solo esos dos proveedores).
 
 ## Licencias de terceros
 - llama.cpp (MIT), commit `0a59041`, compilado con el NDK (`native/build.sh arm64-v8a`), sale `third_party/kiralm/arm64-v8a/libkiralm.so`.
 - Modelos Qwen2.5 abliterated (GGUF de mradermacher en Hugging Face, se bajan desde la app): 1.5B es Apache-2.0; 3B usa la "Qwen Research License" (uso no comercial).
 - sherpa-onnx v1.13.8 (Apache-2.0) para la voz neural. Ver `third_party/README.md`.
 - Voz Piper `es_MX-claude-high` (Apache-2.0, HirCoir/Piper-TTS-Spanish).
-- Imágenes y texto de respaldo: Pollinations.ai (gratis, sin llave; pone marca de agua).
 
 ## Compilar (sin Gradle)
 `app/build.sh` usa aapt2 + javac + d8 + apksigner (UI en Views normales, sin Compose).

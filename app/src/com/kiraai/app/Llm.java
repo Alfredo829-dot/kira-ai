@@ -157,22 +157,25 @@ public final class Llm {
                         if (have >= d.total) break;
                         HttpURLConnection cn = (HttpURLConnection) new URL(url).openConnection();
                         cn.setConnectTimeout(20000); cn.setReadTimeout(30000); cn.setInstanceFollowRedirects(true);
-                        cn.setRequestProperty("User-Agent", "KiraAI/1.4 (Android)");
+                        cn.setRequestProperty("User-Agent", "Cielo/2.1 (Android)");
                         if (have > 0) cn.setRequestProperty("Range", "bytes=" + have + "-");
                         int code = cn.getResponseCode();
                         if (code != 200 && code != 206) { cn.disconnect(); throw new java.io.IOException("HTTP " + code); }
                         boolean append = code == 206 && have > 0;
+                        if (append) { String cr = cn.getHeaderField("Content-Range"); if (cr == null || !cr.contains("bytes " + have + "-")) append = false; }   // 2.1: reanudar solo si el servidor confirma el punto exacto
                         if (!append) { have = 0; d.done = 0; }
                         try (InputStream is = cn.getInputStream(); RandomAccessFile rf = new RandomAccessFile(part, "rw")) {
                             rf.seek(have); if (!append) rf.setLength(0);
                             byte[] b = new byte[64 * 1024]; int n;
-                            while (!d.cancel && (n = is.read(b)) > 0) { rf.write(b, 0, n); d.done += n; }
+                            while (!d.cancel && (n = is.read(b)) > 0) { if (d.done + n > d.total) { n = (int) Math.max(0, d.total - d.done); if (n == 0) break; } rf.write(b, 0, n); d.done += n; if (d.done >= d.total) break; }
                         } finally { cn.disconnect(); }
                         if (part.length() >= d.total) break;
                     } catch (java.io.IOException e) { d.err = "se cortó la conexión (" + e.getMessage() + ")"; if (part.length() > before) attempt--; /* si avanzó, no cuenta como intento fallido */ try { Thread.sleep(2500); } catch (InterruptedException ie) { break; } }
                 }
                 if (d.cancel) { d.state = "idle"; return; }
+                if (part.exists() && part.length() > d.total) part.delete();   // 2.1: parcial corrupto fuera
                 if (part.exists() && part.length() == d.total) {
+                    try (RandomAccessFile rf = new RandomAccessFile(part, "rw")) { rf.getFD().sync(); } catch (Exception ignored) { }
                     File f = file(c, id); if (f.exists()) f.delete();
                     if (part.renameTo(f)) { d.state = "ok"; return; }
                 }

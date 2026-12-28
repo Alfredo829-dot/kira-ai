@@ -76,7 +76,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     private FrameLayout root; private LinearLayout content, topBar, list, inputBar, typingRow; private View lockView;
     private ScrollView sv; private EditText input; private TextView status;
     private String tone = "neutral"; private boolean busy, idlePinged, greeted; private int chatVer = -1;
-    private long lastUserAt;
+    private long lastUserAt; private int renderFrom = -1;   // 2.1: ventana de render (historial largo sin trabar el cel)
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -87,6 +87,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         if (Build.VERSION.SDK_INT >= 30) getWindow().setDecorFitsSystemWindows(false);
         build();
         setContentView(root);
+        String draft = prefs.str("chat_draft", ""); if (!draft.isEmpty()) { input.setText(draft); input.setSelection(draft.length()); }   // 2.1: borrador que sobrevive cerrar la app
         if (Cfg.DEMO) demo = new DemoLock(this, this);
         testHook(getIntent());
         handleShare(getIntent());
@@ -161,7 +162,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         av.addView(dot, new FrameLayout.LayoutParams(Ui.dp(this, 12), Ui.dp(this, 12), Gravity.BOTTOM | Gravity.END));
         LinearLayout.LayoutParams avp = Ui.lp(Ui.dp(this, 48), Ui.dp(this, 48)); avp.rightMargin = Ui.dp(this, 10);
         topBar.addView(av, avp);
-        av.setOnClickListener(v -> pickMood());
+        av.setContentDescription("Foto de Kira, toca para cambiar su humor"); av.setOnClickListener(v -> pickMood());
         LinearLayout names = Ui.col(this);
         TextView name = Ui.text(this, Cfg.DEMO ? "Kira 💜 (demo)" : "Kira 😈💜", 18, Color.WHITE); nameTv = name;   /* 1.6 */ name.setTypeface(Typeface.DEFAULT_BOLD); name.setSingleLine();
         status = Ui.text(this, "en línea", 14, 0xFFB8B4BE); status.setSingleLine();
@@ -201,6 +202,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         input.setBackground(null); input.setMaxLines(5); input.setMinHeight(Ui.dp(this, 48));
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         input.setOnFocusChangeListener((v, f) -> { if (f) scrollDown(); });
+        input.addTextChangedListener(new android.text.TextWatcher() { public void beforeTextChanged(CharSequence s,int a,int b,int c){} public void onTextChanged(CharSequence s,int a,int b,int c){} public void afterTextChanged(android.text.Editable e){ prefs.put("chat_draft", e.toString()); } });
         pill.addView(input, new LinearLayout.LayoutParams(0, -2, 1));
         pill.addView(icon(R.drawable.ic_emoji, v -> emojis(v), "Emojis"), Ui.lp(Ui.dp(this, 42), Ui.dp(this, 46)));
         TextView clip = Ui.text(this, "📎", 20, Color.WHITE); clip.setGravity(Gravity.CENTER); clip.setContentDescription("Mandar imagen");   // 1.7.3
@@ -235,8 +237,17 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     // ================= burbujas =================
     private void renderAll() {
         list.removeAllViews();
-        String prevDay = null;   // 1.7: separadores por día
-        for (Item it : items) { String d = dayKey(it.t); if (!d.equals(prevDay)) { list.addView(dayChip(dayLabel(it.t))); prevDay = d; } list.addView(bubble(it)); }
+        if (renderFrom < 0 || renderFrom > items.size()) renderFrom = Math.max(0, items.size() - 140);   // 2.1: solo se dibujan los últimos 140; el historial completo sigue guardado
+        if (renderFrom > 0) {
+            TextView older = Ui.text(this, "↑ Ver mensajes anteriores (" + renderFrom + ")", 13.5f, 0xFFE3D6F2);
+            older.setGravity(Gravity.CENTER); older.setPadding(Ui.dp(this,14), Ui.dp(this,8), Ui.dp(this,14), Ui.dp(this,8));
+            older.setBackground(Ui.round(0xB31C1526, Ui.dp(this,14), Ui.dp(this,1), 0x33C9A6FF));
+            older.setOnClickListener(v -> { renderFrom = Math.max(0, renderFrom - 140); int y = sv.getScrollY(); renderAll(); sv.post(() -> sv.scrollTo(0, Math.max(0, list.getHeight() - y))); });
+            LinearLayout w = Ui.row(this); w.setGravity(Gravity.CENTER_HORIZONTAL); w.addView(older);
+            LinearLayout.LayoutParams wp = Ui.lp(-1,-2); wp.topMargin = Ui.dp(this,4); wp.bottomMargin = Ui.dp(this,8); w.setLayoutParams(wp); list.addView(w);
+        }
+        String prevDay = null;
+        for (int i = renderFrom; i < items.size(); i++) { Item it = items.get(i); String d = dayKey(it.t); if (!d.equals(prevDay)) { list.addView(dayChip(dayLabel(it.t))); prevDay = d; } list.addView(bubble(it)); }
         if (items.isEmpty()) list.addView(dayChip("Hoy"));
         scrollDown();
     }
@@ -420,7 +431,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         } catch (Exception ignored) { }
         if (items.isEmpty()) {
             Item it = new Item(); it.role = "assistant"; it.t = System.currentTimeMillis();
-            it.text = prefs.anyKey() ? "qué onda 😈 aquí ando. de qué quieres platicar?" : "qué onda 😈 soy Kira. ya puedo platicar sin llave (modo gratis básico), pero pa que sea rápida y más yo, pega una llave gratis de Groq o Gemini en ⋮ → Ajustes 💜";
+            it.text = prefs.anyKey() ? "qué onda 😈 aquí ando. de qué quieres platicar?" : "qué onda 😈 soy Kira. pa platicar conmigo pega una llave gratis de Groq o Gemini en ⋮ → Ajustes 💜 (o baja mi modelo sin internet ahí mismo)";
             items.add(it);
         }
         renderAll();
@@ -446,7 +457,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         scheduleIdle();
     }
     @Override protected void onPause() { super.onPause(); resumed = false; Voz.stop(); stage.setRunning(false); h.removeCallbacks(idleTick); if (demo != null) demo.pause(); }
-    @Override protected void onDestroy() { if (live == this) live = null; stage.release(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (live == this) live = null; h.removeCallbacksAndMessages(null); Voz.stop(); Llm.stop(); exec.shutdownNow(); imgExec.shutdownNow(); stage.release(); super.onDestroy(); }   // 2.1: sin hilos ni avisos colgados
     @Override protected void onNewIntent(Intent i) { super.onNewIntent(i); testHook(i); handleShare(i); if (resumed) receiveShared(); }
 
     private final Runnable idleTick = () -> {
@@ -531,7 +542,6 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         if (in.getBooleanExtra("t_vozclear", false)) { Voz.clearCache(this); android.util.Log.i("KiraTest", "caché de voz borrada"); }
         if (in.hasExtra("t_vozplay")) { String vt = in.getStringExtra("t_vozplay"); if (vt == null || vt.isEmpty()) { for (int i = items.size() - 1; i >= 0; i--) if (items.get(i).role.equals("assistant") && !Voz.clean(items.get(i).text).isEmpty()) { vt = items.get(i).text; break; } } final String vt2 = vt; h.postDelayed(() -> Voz.speak(this, prefs, vt2, null), 500); }
         if (in.hasExtra("t_adult")) prefs.put("adult", in.getBooleanExtra("t_adult", false));
-        if (in.hasExtra("t_polli")) prefs.put("polli", in.getBooleanExtra("t_polli", true));
         if (in.hasExtra("t_mood")) { prefs.put("mood", in.getStringExtra("t_mood")); stage.setMood(Humano.eff(prefs)); refreshStatus(); }
         if (in.getBooleanExtra("t_clear", false)) { items.clear(); save(); renderAll(); prefs.put("auto_mood", ""); prefs.put("auto_left", 0); }
         if (in.hasExtra("t_kb")) { View f = getCurrentFocus(); if (f != null) ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(f.getWindowToken(), 0); }
@@ -592,7 +602,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     }
     private String readAll(Uri u) {
         try (java.io.InputStream in = getContentResolver().openInputStream(u); java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream()) {
-            if (in == null) return null; byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) { bo.write(b, 0, n); if (bo.size() > 30_000_000) break; }
+            if (in == null) return null; byte[] b = new byte[16384]; int n; while ((n = in.read(b)) > 0) { bo.write(b, 0, n); if (bo.size() > 30_000_000) return null; }   // 2.1: archivo enorme = no se importa a medias
             return bo.toString("UTF-8");
         } catch (Exception e) { return null; }
     }
@@ -715,7 +725,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
             String q = norm(e.getText().toString()); if (q.isEmpty()) return;
             List<Item> hits = new ArrayList<>(); List<String> labels = new ArrayList<>();
             SimpleDateFormat f = new SimpleDateFormat("d MMM HH:mm", new Locale("es", "MX"));
-            for (Item it : items) if (it.text != null && norm(it.text).contains(q)) { hits.add(it);
+            for (Item it : items) if (hits.size() < 100 && it.text != null && norm(it.text).contains(q)) { hits.add(it);   // 2.1: tope de resultados
                 String s = it.text.length() > 70 ? it.text.substring(0, 70) + "…" : it.text; labels.add((it.role.equals("user") ? "Tú" : it.role.equals("assistant") ? "Kira" : "•") + " · " + f.format(new Date(it.t)) + "\n" + s); }
             if (hits.isEmpty()) { toast("No encontré nada 🙈"); return; }
             new AlertDialog.Builder(this).setTitle(hits.size() + " resultado(s)").setItems(labels.toArray(new String[0]), (d2, w2) -> {
@@ -809,7 +819,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         try {
             ContentValues cv = new ContentValues(); cv.put(MediaStore.Images.Media.DISPLAY_NAME, "kira_" + System.currentTimeMillis() + ".jpg"); cv.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
             if (Build.VERSION.SDK_INT >= 29) cv.put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Kira");
-            Uri u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv);
+            Uri u = getContentResolver().insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, cv); if (u == null) { toast("No pude guardarla en la galería"); return; }
             try (OutputStream os = getContentResolver().openOutputStream(u); InputStream is = new java.io.FileInputStream(f)) { byte[] b = new byte[16384]; int n; while ((n = is.read(b)) > 0) os.write(b, 0, n); }
             toast("Guardada en Galería → Pictures/Kira 💾");
         } catch (Exception e) { toast("No pude guardarla: " + e.getClass().getSimpleName()); }
@@ -818,7 +828,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
     // ================= enviar =================
     private void sendTyped() {
         String t = input.getText().toString().trim(); if (t.isEmpty()) return;
-        input.setText(""); send(t);
+        input.setText(""); prefs.put("chat_draft", ""); send(t);
     }
     private void setBusy(boolean b) {
         busy = b; typingRow.setVisibility(b ? View.VISIBLE : View.GONE); refreshStatus();
