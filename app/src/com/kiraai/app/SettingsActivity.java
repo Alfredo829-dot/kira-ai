@@ -26,7 +26,7 @@ import java.util.List;
 public class SettingsActivity extends Screen {
     private Prefs p; private final List<EditText> keyFields = new ArrayList<>(); private EditText persona;
     private Button saveBtn; private final Handler h = new Handler();
-    private EditText imgUrl;
+    private EditText imgUrl, hfModel;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); p = new Prefs(this); setup("Ajustes");
@@ -100,23 +100,33 @@ public class SettingsActivity extends Screen {
 
         // ---------- fotos ----------
         body.addView(Ui.title(this, "📸 Fotos por chat"));
-        note("Pídele \"mándame una foto tuya\" o \"hazme una imagen de…\". Con tu enlace de imágenes Kira la manda directo; si no, usa la app de Gemini. Sin otros proveedores.");
+        note("Pídele \"mándame una foto tuya\" o \"hazme una imagen de…\". Motores: tu enlace, la app de Gemini, Hugging Face (capa gratuita) o SDXL. El chat sigue solo con Gemini y Groq; esto es solo pa' imágenes.");
         imgUrl = field("Enlace de imágenes (https://…)"); imgUrl.setText(p.str("img_url", ""));
         keyFields.add(keyField("Clave del enlace", "img_token"));
+        header("🤗 Hugging Face (imágenes gratis)", "https://huggingface.co/settings/tokens");
+        note("Crea tu token gratis en huggingface.co → Settings → Access Tokens (Read alcanza). Pégalo aquí: se guarda cifrado solo en tu cel, nunca en el código.");
+        keyFields.add(keyField("Token de Hugging Face  (hf_…)", "hf_token"));
+        hfModel = field("Modelo de imágenes (vacío = FLUX.1-schnell)"); hfModel.setText(p.str("hf_model", ""));
+        note("Modelos que jalan en la capa gratuita: black-forest-labs/FLUX.1-schnell (rápido, recomendado) o stabilityai/stable-diffusion-xl-base-1.0 (SDXL). Si el modelo está cargando, Kira espera y reintenta sola.");
         if (!Cfg.DEMO) {
             note("Motor de fotos:");
-            final Button bLink = Ui.button(this, "", 0xFF3A3340), bGem = Ui.button(this, "", 0xFF3A3340);
-            final Runnable paint = () -> { boolean gem = p.str("photo_engine", "link").equals("gemini");
-                bLink.setText((gem ? "○" : "◉") + "  Mi enlace de imágenes"); bGem.setText((gem ? "◉" : "○") + "  Gemini (mi app)");
-                bLink.setBackground(Ui.round(gem ? 0xFF2A2530 : 0xFF6A2BB0, Ui.dp(this, 14))); bGem.setBackground(Ui.round(gem ? 0xFF6A2BB0 : 0xFF2A2530, Ui.dp(this, 14))); };
-            bLink.setOnClickListener(v -> { p.put("photo_engine", "link"); paint.run(); });
-            bGem.setOnClickListener(v -> { p.put("photo_engine", "gemini"); paint.run(); });
-            paint.run();
-            body.addView(bLink, Ui.lpm(this, -1, -2, 6)); body.addView(bGem, Ui.lpm(this, -1, -2, 6));
-            note("Con \"Gemini (mi app)\": le pides la foto a Kira en el chat, ella te contesta, el prompt se copia y se abre tu app de Gemini (con tu cuenta de Google). Ahí generas la foto y la compartes → \"Kira AI\". Kira la pone en el chat como si te la hubiera mandado ella.");
+            final String[][] engines = {{"link", "Mi enlace de imágenes"}, {"gemini", "Gemini (mi app)"}, {"hf", "Hugging Face (gratis)"}, {"sdxl", "SDXL (Stable Diffusion XL)"}};
+            final Button[] btns = new Button[engines.length];
+            final Runnable[] paint = new Runnable[1];
+            paint[0] = () -> { String cur = p.str("photo_engine", "link");
+                for (int i = 0; i < engines.length; i++) { boolean on = engines[i][0].equals(cur);
+                    btns[i].setText((on ? "◉  " : "○  ") + engines[i][1]);
+                    btns[i].setBackground(Ui.round(on ? 0xFF6A2BB0 : 0xFF2A2530, Ui.dp(this, 14))); } };
+            for (int i = 0; i < engines.length; i++) { final String id = engines[i][0];
+                btns[i] = Ui.button(this, "", 0xFF3A3340);
+                btns[i].setOnClickListener(v -> { p.put("photo_engine", id); paint[0].run(); });
+                body.addView(btns[i], Ui.lpm(this, -1, -2, 6)); }
+            paint[0].run();
+            note("Con \"Gemini (mi app)\": le pides la foto a Kira, el prompt se copia, se abre tu app de Gemini, generas la foto y la compartes → \"Kira AI\".");
+            note("SDXL local, derecho: Stable Diffusion XL pesa ~7 GB y pide mucha RAM/GPU; en un cel como el Galaxy A17 no corre local de forma usable. La opción SDXL de arriba corre el MISMO modelo SDXL vía Hugging Face gratis con tu token (y si ese modelo no responde, cae a FLUX y luego a tu enlace). Si algún día tienes una compu con GPU, tu enlace de imágenes puede apuntar a tu SDXL local y Kira lo usa directo.");
         }
 
-        body.addView(Ui.title(this, "🌌 Cielo 2.1"));
+        body.addView(Ui.title(this, "🌌 Cielo 2.2"));
         note("Chat con Kira estilo WhatsApp: humores, memoria, fotos, voz, exportar/importar, Empresa IA y Sala IA, demo de 30 min y modelo sin internet. Tus llaves y tu chat viven solo en tu cel.");
         Button vozCache = Ui.button(this, "🧹 Borrar audios de voz guardados", 0xFF3A3340); body.addView(vozCache, Ui.lpm(this, -1, -2, 8));
         vozCache.setOnClickListener(v -> { Voz.stop(); Voz.clearCache(this); Toast.makeText(this, "Audios de voz borrados ✅", Toast.LENGTH_SHORT).show(); });
@@ -133,7 +143,7 @@ public class SettingsActivity extends Screen {
     }
     // Si sale con ← o atrás sin picar Guardar, igual se guarda (como WhatsApp).
     @Override protected void onPause() { super.onPause(); h.removeCallbacks(localTick); p.put("persona_extra", persona.getText().toString().trim());
-        if (imgUrl != null) { p.put("img_url", imgUrl.getText().toString().trim()); for (EditText e : keyFields) { String v = Prefs.cleanKey(e.getText().toString()); if (!v.isEmpty()) p.setSecret((String) e.getTag(), v); } } }
+        if (imgUrl != null) { p.put("img_url", imgUrl.getText().toString().trim()); if (hfModel != null) p.put("hf_model", hfModel.getText().toString().trim().isEmpty() ? Img.HF_FLUX : hfModel.getText().toString().trim()); for (EditText e : keyFields) { String v = Prefs.cleanKey(e.getText().toString()); if (!v.isEmpty()) p.setSecret((String) e.getTag(), v); } } }
     @Override protected void onDestroy() { h.removeCallbacks(localTick); super.onDestroy(); }
     @Override protected void onResume() { super.onResume(); h.removeCallbacks(localTick); if (localState != null) h.post(localTick); testSnap(); }
     /** Solo build de prueba: captura por software (la pantalla del emulador sale negra). t_snap=nombre, t_scroll=y en dp. */
@@ -270,7 +280,7 @@ public class SettingsActivity extends Screen {
     private void save() {
         boolean ok = true;
         for (EditText e : keyFields) { String v = Prefs.cleanKey(e.getText().toString()); if (!v.isEmpty()) ok &= p.setSecret((String) e.getTag(), v); e.setText(""); }
-        p.put("img_url", imgUrl.getText().toString().trim());
+        p.put("img_url", imgUrl.getText().toString().trim()); if (hfModel != null) p.put("hf_model", hfModel.getText().toString().trim().isEmpty() ? Img.HF_FLUX : hfModel.getText().toString().trim());
         p.put("persona_extra", persona.getText().toString().trim());
         refreshHints();
         if (ok) { saveBtn.setText("Guardado ✓"); Toast.makeText(this, "Guardado ✓", Toast.LENGTH_SHORT).show(); h.postDelayed(() -> saveBtn.setText("💾 Guardar"), 2200); }

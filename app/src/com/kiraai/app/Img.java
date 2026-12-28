@@ -15,7 +15,7 @@ import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Fotos/imágenes por chat: enlace propio de Alfredo o la app de Gemini. Sin otros proveedores. */
+/** Fotos/imágenes por chat: enlace propio, app de Gemini, Hugging Face (capa gratuita) o SDXL. Chat sigue solo Gemini/Groq. */
 final class Img {
     static final int W = 768, H = 1152, TIMEOUT = 60_000;
     static final String LOOK = "photorealistic photo of Kira, a 23-year-old adult woman (clearly adult), long straight reddish-brown hair with bangs, brown eyes, nose ring, thin gold necklace, light skin, black strapless crop top, black distressed denim shorts, casual sexy style";
@@ -76,31 +76,66 @@ final class Img {
         return what + ", high quality, detailed";
     }
 
+    static final String HF_FLUX = "black-forest-labs/FLUX.1-schnell";
+    static final String HF_SDXL = "stabilityai/stable-diffusion-xl-base-1.0";
     static String userUrl(Prefs p) { String u = p.str("img_url", "").trim(); return u.isEmpty() ? Cfg.IMG_URL : u; }
     static String userToken(Prefs p) { String k = p.secret("img_token"); return k.isEmpty() ? Cfg.IMG_TOKEN : k; }
 
     static File file(Context c, String key) { File d = new File(c.getFilesDir(), "img"); d.mkdirs(); return new File(d, key + ".jpg"); }
 
-    /** Baja la imagen a disco. Devuelve el archivo o null. */
+    /** Baja la imagen a disco según el motor elegido, con respaldo entre motores. Devuelve el archivo o null. */
     static File fetch(Context c, String prompt, long seed, String key) {
         Prefs p = new Prefs(c); File f = file(c, key);
         if (f.exists()) return f;
+        String engine = p.str("photo_engine", "link");
         try {
+            if (engine.equals("sdxl")) {           // SDXL: en el cel no cabe (ver Ajustes); corre el mismo SDXL vía Hugging Face
+                if (hf(p, prompt, seed, f, HF_SDXL)) return f;
+                if (hf(p, prompt, seed, f, p.str("hf_model", HF_FLUX))) return f;
+            } else if (engine.equals("hf")) {
+                if (hf(p, prompt, seed, f, p.str("hf_model", HF_FLUX))) return f;
+            }
             String enc = URLEncoder.encode(prompt, "UTF-8").replace("+", "%20");
             String mine = userUrl(p);
             if (!mine.isEmpty()) {
                 String u = mine + (mine.contains("?") ? "&" : "?") + "prompt=" + enc + "&w=" + W + "&h=" + H + "&seed=" + seed;
                 if (get(u, userToken(p), f)) return f;
             }
-            // 2.1: sin enlace propio no se llama a ningún otro proveedor de imágenes
+            if (!engine.equals("hf") && !engine.equals("sdxl") && hf(p, prompt, seed, f, p.str("hf_model", HF_FLUX))) return f;
         } catch (Exception e) { android.util.Log.w("KiraImg", "falló: " + e.getClass().getSimpleName()); }
         f.delete(); return null;
+    }
+    /** Hugging Face Inference API (capa gratuita): POST al router con la llave hf_ del usuario, cifrada en el cel. */
+    private static boolean hf(Prefs p, String prompt, long seed, File out, String model) {
+        String token = p.secret("hf_token"); if (token.isEmpty() || model == null || model.trim().isEmpty()) return false;
+        for (int intento = 0; intento < 3; intento++) {
+            HttpURLConnection c = null;
+            try {
+                c = (HttpURLConnection) new URL("https://router.huggingface.co/hf-inference/models/" + model.trim()).openConnection();
+                c.setRequestMethod("POST"); c.setConnectTimeout(15_000); c.setReadTimeout(120_000); c.setDoOutput(true);
+                c.setRequestProperty("Authorization", "Bearer " + token);
+                c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("Accept", "image/*");
+                String body = "{\"inputs\":" + org.json.JSONObject.quote(prompt) + ",\"parameters\":{\"width\":" + W + ",\"height\":" + H + ",\"seed\":" + seed + ",\"negative_prompt\":\"deformed, blurry, low quality, extra fingers, distorted face\"}}";
+                try (java.io.OutputStream os = c.getOutputStream()) { os.write(body.getBytes("UTF-8")); }
+                int code = c.getResponseCode(); String ct = c.getContentType() == null ? "" : c.getContentType().toLowerCase(Locale.ROOT);
+                android.util.Log.i("KiraImg", "huggingface " + model + " " + code + " " + ct);
+                if (code == 503) { Thread.sleep(8_000); continue; }   // modelo cargando en la capa gratuita
+                if (code != 200 || !ct.startsWith("image/")) return false;
+                File tmp = new File(out.getPath() + ".part");
+                try (InputStream is = c.getInputStream(); FileOutputStream fo = new FileOutputStream(tmp)) { byte[] b = new byte[16384]; int n; while ((n = is.read(b)) > 0) fo.write(b, 0, n); }
+                BitmapFactory.Options o = new BitmapFactory.Options(); o.inJustDecodeBounds = true; BitmapFactory.decodeFile(tmp.getPath(), o);
+                if (o.outWidth <= 0) { tmp.delete(); return false; }
+                return tmp.renameTo(out);
+            } catch (Exception e) { android.util.Log.w("KiraImg", "hf: " + e.getClass().getSimpleName()); return false; }
+            finally { if (c != null) c.disconnect(); }
+        }
+        return false;
     }
     private static boolean get(String url, String token, File out) {
         HttpURLConnection c = null;
         try {
             c = (HttpURLConnection) new URL(url).openConnection(); c.setConnectTimeout(15_000); c.setReadTimeout(TIMEOUT);
-            c.setRequestProperty("User-Agent", "Cielo/2.1 (Android)"); c.setRequestProperty("Accept", "image/*");
+            c.setRequestProperty("User-Agent", "Cielo/2.2 (Android)"); c.setRequestProperty("Accept", "image/*");
             if (token != null && !token.isEmpty()) c.setRequestProperty("X-App-Token", token);
             int code = c.getResponseCode(); String ct = c.getContentType() == null ? "" : c.getContentType().toLowerCase(Locale.ROOT);
             android.util.Log.i("KiraImg", "enlace propio " + code + " " + ct);
