@@ -46,6 +46,8 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -59,28 +61,91 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Herramienta Kismet (2.5.0): modo SOLO CEL, sin servidor, sin root y sin Shizuku.
- * Primero lo que funciona solo con el teléfono: Wi-Fi cercano con recomendación
- * de canal, Bluetooth cercano, dispositivos en tu red local, historial/reporte,
- * documentos offline y llaves de Kira. El servidor Kismet externo es opcional y
- * queda detrás de un interruptor apagado por defecto.
- * Límites honestos: sin modo monitor ni captura de paquetes en el cel (eso lo
- * hace un servidor Kismet externo con antena); aquí hay escaneo normal de Android.
+ * Herramienta Kismet (2.6.0): modo SOLO CEL como base (sin servidor, sin root
+ * y sin Shizuku funciona todo lo de 2.5.0), más panel de seguridad de tu
+ * propio Wi-Fi y un modo privilegiado OPCIONAL con Shizuku/root para vigilar
+ * mejor tu red (MACs reales, interfaces, tcpdump si existe). Es para tu red,
+ * a la que estás conectado por las buenas; no es para redes ajenas.
+ * El servidor Kismet externo sigue opcional, apagado por defecto.
+ * Límites honestos: sin modo monitor garantizado (depende del hardware/driver)
+ * y sin ver el contenido del tráfico de otros dispositivos.
  */
 public class KismetToolsActivity extends Screen {
     private Prefs p;
     private EditText hostF, portF, userF, passF, apiKeyF;
     private TextView credStatus, panelOut, wifiOut, btOut, lanOut, capOut, keysOut;
+    private TextView secOut, privOut;
     private BroadcastReceiver scanReceiver;
     private BluetoothLeScanner bleScanner;
     private ScanCallback bleCallback;
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private boolean bleScanning = false, lanScanning = false;
+    private boolean bleScanning = false, lanScanning = false, secScanning = false;
+    private boolean rootReady = false, privBusy = false;
+    private final List<Device> lastDevices = new ArrayList<>();
+    private String rootPcapPath = "";
+    private rikka.shizuku.Shizuku.OnRequestPermissionResultListener shizukuPermListener;
+    private rikka.shizuku.Shizuku.OnBinderReceivedListener shizukuBinderListener;
+
+    /** Un dispositivo visto en tu red local (panel de seguridad). */
+    private static final class Device {
+        String ip = "", mac = "", host = "";
+        final List<Integer> ports = new ArrayList<>();
+        boolean self = false, gateway = false;
+        long firstSeen = 0, lastSeen = 0;
+        String key() { return !mac.isEmpty() ? "mac:" + mac : "ip:" + ip + "|" + host; }
+        String altKey() { return "ip:" + ip + "|" + host; }
+    }
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b); setup("📡 Herramientas Kismet");
         p = new Prefs(this);
-        note("📱 Modo solo cel: todo esto funciona con tu teléfono, sin servidor, sin root y sin Shizuku. El servidor Kismet es opcional y está hasta abajo, apagado.");
+        note("📱 Modo solo cel: todo esto funciona con tu teléfono, sin servidor, sin root y sin Shizuku. Si tienes Shizuku o root, el modo privilegiado opcional te deja vigilar tu Wi-Fi más a fondo. El servidor Kismet es opcional y está hasta abajo, apagado.");
+
+        // ---------- 0. Panel de seguridad de mi Wi-Fi ----------
+        body.addView(Ui.title(this, "🛡️ Seguridad de mi Wi-Fi"));
+        note("Control de TU red, a la que estás conectado por las buenas: qué dispositivos hay, cuáles no reconoces, puertos sensibles abiertos y desde cuándo se ve cada uno. Funciona sin root; con Shizuku/root además salen las MAC reales.");
+        Button sec = btn(body, "🛡️ Escanear mi Wi-Fi (seguridad)", 0xFF2E7D32);
+        sec.setOnClickListener(v -> startSecurityScan(sec));
+        Button mine = btn(body, "✅ Estos son los míos (marcar conocidos)", 0xFF00695C);
+        mine.setOnClickListener(v -> markMine());
+        Button secShare = btn(body, "📤 Compartir reporte de seguridad", 0xFF6A1B9A);
+        secShare.setOnClickListener(v -> shareSecurity());
+        Button forget = btn(body, "🗑 Olvidar dispositivos conocidos", 0xFF5A2436);
+        forget.setOnClickListener(v -> {
+            p.put("kismet_known_devices", "[]");
+            toast("Lista de conocidos borrada; el próximo escaneo marcará todo como desconocido");
+            if (!lastDevices.isEmpty()) renderSecurity(false);
+        });
+        secOut = outBox(body, savedOr("kismet_last_security",
+                "Toca «Escanear mi Wi-Fi». La primera vez marca «Estos son los míos» y después te aviso si aparece un dispositivo nuevo."));
+
+        // ---------- 0b. Modo privilegiado opcional (Shizuku / root) ----------
+        body.addView(Ui.title(this, "⚡ Modo privilegiado (opcional)"));
+        note("Shizuku y root NO son necesarios: son un extra para ver más de tu propia red (MACs reales con ip neigh, interfaces, ping a tu módem, sockets, y con root + tcpdump capturar tu interfaz Wi-Fi). Solo comandos fijos de lectura, sin consola libre.");
+        Button shPerm = btn(body, "⚡ Pedir permiso Shizuku", 0xFF283593);
+        shPerm.setOnClickListener(v -> requestShizuku());
+        Button shRun = btn(body, "🔍 Revisar mi red con Shizuku", 0xFF1565C0);
+        shRun.setOnClickListener(v -> privReview(false));
+        Button rootTest = btn(body, "👑 Probar root", 0xFF6A1B9A);
+        rootTest.setOnClickListener(v -> testRoot());
+        Button rootRun = btn(body, "🔍 Revisar mi red con root", 0xFF4A148C);
+        rootRun.setOnClickListener(v -> privReview(true));
+        Button rootCap = btn(body, "🦈 Captura root con tcpdump (15 s)", 0xFFAD1457);
+        rootCap.setOnClickListener(v -> rootTcpdump(rootCap));
+        Button rootShare = btn(body, "📤 Compartir captura root (.pcap)", 0xFF37474F);
+        rootShare.setOnClickListener(v -> shareRootPcap());
+        privOut = outBox(body, "");
+        refreshPrivStatus();
+        shizukuPermListener = (requestCode, grantResult) -> runOnUiThread(() -> {
+            refreshPrivStatus();
+            toast(grantResult == PackageManager.PERMISSION_GRANTED
+                    ? "Shizuku: permiso aceptado ✓" : "Shizuku: permiso negado");
+        });
+        shizukuBinderListener = () -> runOnUiThread(this::refreshPrivStatus);
+        try {
+            rikka.shizuku.Shizuku.addRequestPermissionResultListener(shizukuPermListener);
+            rikka.shizuku.Shizuku.addBinderReceivedListenerSticky(shizukuBinderListener);
+        } catch (Throwable ignored) { }
 
         // ---------- 1. Wi-Fi de este cel ----------
         body.addView(Ui.title(this, "📶 Wi-Fi de este cel"));
@@ -650,6 +715,490 @@ public class KismetToolsActivity extends Screen {
         }
     }
 
+    // ---------- Panel de seguridad de mi Wi-Fi ----------
+    private static final int[] SEC_PORTS = {21, 22, 23, 53, 80, 139, 443, 445, 3389, 5900, 8080, 8443, 2501};
+    private static final Set<Integer> SENSITIVE_PORTS = new HashSet<>(java.util.Arrays.asList(21, 23, 139, 445, 3389, 5900));
+
+    private Set<String> knownKeys() {
+        Set<String> set = new HashSet<>();
+        try {
+            JSONArray a = new JSONArray(p.str("kismet_known_devices", "[]"));
+            for (int i = 0; i < a.length(); i++) set.add(a.getString(i));
+        } catch (Exception ignored) { }
+        return set;
+    }
+    private void saveKnownKeys(Set<String> set) {
+        JSONArray a = new JSONArray();
+        for (String k : set) a.put(k);
+        p.put("kismet_known_devices", a.toString());
+    }
+    private boolean isKnown(Device d, Set<String> known) {
+        return d.self || known.contains(d.key()) || known.contains(d.altKey());
+    }
+    private JSONObject history() {
+        try { return new JSONObject(p.str("kismet_device_history", "{}")); }
+        catch (Exception e) { return new JSONObject(); }
+    }
+
+    private void startSecurityScan(final Button btn) {
+        if (secScanning) { toast("Ya estoy escaneando tu Wi-Fi, espera…"); return; }
+        WifiManager wm = wifiManager();
+        if (wm == null || !wm.isWifiEnabled()) {
+            secOut.setText("❌ El Wi-Fi está apagado o no disponible. Conéctate a TU Wi-Fi y reintenta.");
+            return;
+        }
+        DhcpInfo d = wm.getDhcpInfo();
+        if (d == null || d.ipAddress == 0) {
+            secOut.setText("❌ No tienes IP local todavía. Conéctate a tu Wi-Fi y reintenta.");
+            return;
+        }
+        final String myIp = ipStr(d.ipAddress);
+        final String gateway = d.gateway == 0 ? "" : ipStr(d.gateway);
+        final String prefix = myIp.substring(0, myIp.lastIndexOf('.') + 1);
+        secScanning = true;
+        btn.setEnabled(false); btn.setText("Escaneando tu Wi-Fi…");
+        secOut.setText("⏳ Revisando tu red " + prefix + "0/24… 0/254");
+        new Thread(() -> {
+            final ConcurrentLinkedQueue<Device> found = new ConcurrentLinkedQueue<>();
+            final AtomicInteger done = new AtomicInteger(0);
+            ExecutorService pool = Executors.newFixedThreadPool(40);
+            for (int i = 1; i <= 254; i++) {
+                final String ip = prefix + i;
+                pool.submit(() -> {
+                    try {
+                        Device dev = new Device();
+                        dev.ip = ip;
+                        dev.self = ip.equals(myIp);
+                        dev.gateway = ip.equals(gateway);
+                        boolean reach = dev.self || dev.gateway;
+                        if (!reach) {
+                            try { reach = InetAddress.getByName(ip).isReachable(300); } catch (Exception ignored) { }
+                        }
+                        if (reach) {
+                            for (int port : SEC_PORTS) if (portOpen(ip, port, 220)) dev.ports.add(port);
+                        } else {
+                            for (int port : new int[]{80, 443, 22, 445, 2501}) {
+                                if (portOpen(ip, port, 160)) { dev.ports.add(port); reach = true; }
+                            }
+                            if (reach) {
+                                for (int port : SEC_PORTS) {
+                                    if (!dev.ports.contains(port) && portOpen(ip, port, 220)) dev.ports.add(port);
+                                }
+                                Collections.sort(dev.ports);
+                            }
+                        }
+                        if (reach) {
+                            try {
+                                String h = InetAddress.getByName(ip).getCanonicalHostName();
+                                if (h != null && !h.equals(ip)) dev.host = h;
+                            } catch (Exception ignored) { }
+                            found.add(dev);
+                        }
+                    } catch (Exception ignored) {
+                    } finally {
+                        int n = done.incrementAndGet();
+                        if (n % 32 == 0 || n == 254) {
+                            final int fn = n;
+                            runOnUiThread(() -> secOut.setText("⏳ Revisando tu red " + prefix + "0/24… " + fn + "/254 · dispositivos: " + found.size()));
+                        }
+                    }
+                });
+            }
+            pool.shutdown();
+            try { pool.awaitTermination(40, TimeUnit.SECONDS); } catch (InterruptedException ignored) { }
+            pool.shutdownNow();
+            // MACs reales si hay privilegios; si no, tabla ARP (puede venir vacía sin root)
+            Map<String, String> macs = KismetPriv.neighMacs(rootReady);
+            List<Device> list = new ArrayList<>(found);
+            for (Device dev : list) {
+                String mac = macs.get(dev.ip);
+                if (mac != null) dev.mac = mac;
+            }
+            Collections.sort(list, (a, b) -> Integer.compare(lastOctet(a.ip), lastOctet(b.ip)));
+            runOnUiThread(() -> {
+                secScanning = false;
+                btn.setEnabled(true); btn.setText("🛡️ Escanear mi Wi-Fi (seguridad)");
+                lastDevices.clear();
+                lastDevices.addAll(list);
+                renderSecurity(true);
+            });
+        }).start();
+    }
+    private int lastOctet(String ip) {
+        try { return Integer.parseInt(ip.substring(ip.lastIndexOf('.') + 1)); }
+        catch (Exception e) { return 0; }
+    }
+
+    /** Pinta el panel y (si updateHistory) actualiza primera/última vez visto. */
+    private void renderSecurity(boolean updateHistory) {
+        Set<String> known = knownKeys();
+        JSONObject hist = history();
+        long nowMs = System.currentTimeMillis();
+        int unknown = 0, sensitive = 0;
+        StringBuilder devs = new StringBuilder();
+        for (Device dev : lastDevices) {
+            // historial por clave estable; si antes era ip|host y ahora hay MAC, hereda
+            try {
+                JSONObject h = hist.optJSONObject(dev.key());
+                if (h == null && !dev.mac.isEmpty()) h = hist.optJSONObject(dev.altKey());
+                if (h == null) h = new JSONObject();
+                if (!h.has("first")) h.put("first", nowMs);
+                if (updateHistory) h.put("last", nowMs);
+                else if (!h.has("last")) h.put("last", nowMs);
+                h.put("ip", dev.ip); h.put("mac", dev.mac); h.put("host", dev.host);
+                dev.firstSeen = h.optLong("first", nowMs);
+                dev.lastSeen = h.optLong("last", nowMs);
+                hist.put(dev.key(), h);
+            } catch (Exception ignored) { }
+            boolean isKnown = isKnown(dev, known);
+            if (!isKnown) unknown++;
+            devs.append(isKnown ? "• " : "⚠️ DESCONOCIDO ").append(dev.ip);
+            if (dev.self) devs.append(" (este cel)");
+            if (dev.gateway) devs.append(" (puerta de enlace / módem)");
+            if (!dev.host.isEmpty()) devs.append(" · ").append(dev.host);
+            if (!dev.mac.isEmpty()) devs.append("\n  MAC: ").append(dev.mac);
+            if (!dev.ports.isEmpty()) {
+                devs.append("\n  Puertos: ");
+                for (int j = 0; j < dev.ports.size(); j++) {
+                    int port = dev.ports.get(j);
+                    if (j > 0) devs.append(", ");
+                    devs.append(port).append(" (").append(secPortName(port)).append(')');
+                    if (SENSITIVE_PORTS.contains(port)) { devs.append(" ⚠️"); sensitive++; }
+                }
+            }
+            devs.append("\n  Visto desde: ").append(fmtDate(dev.firstSeen))
+                    .append(" · última vez: ").append(fmtDate(dev.lastSeen)).append('\n');
+        }
+        p.put("kismet_device_history", hist.toString());
+
+        StringBuilder sb = new StringBuilder();
+        sb.append("🛡️ Seguridad de mi Wi-Fi — ").append(now()).append("\n\n");
+        sb.append(ownNetworkSummary()).append('\n');
+        sb.append("Dispositivos en tu red: ").append(lastDevices.size())
+                .append(" · conocidos: ").append(lastDevices.size() - unknown)
+                .append(" · desconocidos: ").append(unknown).append('\n');
+        if (unknown > 0) {
+            sb.append("🚨 Apareció ").append(unknown == 1 ? "un dispositivo nuevo" : unknown + " dispositivos nuevos")
+                    .append(" que no marcaste como tuyos. Si no lo reconoces, cambia la contraseña de tu Wi-Fi desde tu módem.\n");
+        } else if (!lastDevices.isEmpty()) {
+            sb.append("✅ Todos los dispositivos son conocidos.\n");
+        }
+        if (sensitive > 0) {
+            sb.append("⚠️ Puertos sensibles abiertos: ").append(sensitive)
+                    .append(" (FTP/Telnet/SMB/RDP/VNC). Si no los usas, ciérralos en ese aparato.\n");
+        }
+        if (lastDevices.isEmpty()) {
+            sb.append("\nNo respondió ningún dispositivo. Puede que tu módem aisle clientes Wi-Fi entre sí, o que estés en datos móviles.\n");
+        } else {
+            sb.append('\n').append(devs);
+        }
+        sb.append("\nNota: algunos equipos no responden ping ni tienen puertos comunes abiertos y pueden no salir. Sin Shizuku/root las MAC pueden no aparecer.");
+        String report = sb.toString().trim();
+        p.put("kismet_last_security", report);
+        secOut.setText(report);
+    }
+    private String fmtDate(long ms) {
+        if (ms <= 0) return "—";
+        return new SimpleDateFormat("d MMM, HH:mm", Locale.forLanguageTag("es")).format(new Date(ms));
+    }
+    private String secPortName(int port) {
+        switch (port) {
+            case 21: return "FTP";
+            case 23: return "Telnet";
+            case 139: return "NetBIOS";
+            case 445: return "SMB";
+            case 3389: return "RDP";
+            case 5900: return "VNC";
+            case 8443: return "web segura alt";
+            default: return portName(port);
+        }
+    }
+    /** Seguridad/canal de la red actual según el último escaneo Wi-Fi disponible. */
+    private String ownNetworkSummary() {
+        WifiManager wm = wifiManager();
+        if (wm == null || !wm.isWifiEnabled()) return "Tu red: Wi-Fi apagado.";
+        try {
+            WifiInfo info = wm.getConnectionInfo();
+            if (info == null || info.getNetworkId() == -1) return "Tu red: no estás conectado a un Wi-Fi.";
+            String ssid = cleanSsid(info.getSSID());
+            int ch = channel(info.getFrequency());
+            String sec = null;
+            int sameChannel = 0;
+            try {
+                List<ScanResult> results = wm.getScanResults();
+                if (results != null) {
+                    for (ScanResult r : results) {
+                        if (r.BSSID != null && r.BSSID.equalsIgnoreCase(info.getBSSID())) sec = security(r.capabilities);
+                        if (channel(r.frequency) == ch && band(r.frequency).equals(band(info.getFrequency()))) sameChannel++;
+                    }
+                }
+            } catch (Exception ignored) { }
+            StringBuilder sb = new StringBuilder("Tu red: ").append(ssid)
+                    .append(" · ").append(band(info.getFrequency())).append(" canal ").append(ch)
+                    .append(" · señal ").append(bars(info.getRssi())).append(' ').append(info.getRssi()).append(" dBm");
+            if (sec != null) {
+                sb.append(" · seguridad ").append(sec);
+                if (sec.equals("abierta") || sec.equals("WEP")) sb.append(" ⚠️ ¡tu red está desprotegida!");
+                else if (sec.equals("WPA")) sb.append(" ⚠️ WPA viejo, mejor WPA2/WPA3");
+            } else {
+                sb.append(" · seguridad: escanea redes cercanas para confirmarla");
+            }
+            if (sameChannel > 1) sb.append("\nCanal compartido con ").append(sameChannel - 1).append(" red(es) vecina(s); si va lento, prueba el canal recomendado en la sección Wi-Fi.");
+            return sb.toString();
+        } catch (Exception e) {
+            return "Tu red: no pude leerla completa (" + e.getClass().getSimpleName() + ").";
+        }
+    }
+    private void markMine() {
+        if (lastDevices.isEmpty()) {
+            toast("Primero escanea tu Wi-Fi y luego marca los tuyos");
+            return;
+        }
+        Set<String> known = knownKeys();
+        for (Device d : lastDevices) {
+            known.add(d.key());
+            known.add(d.altKey());
+        }
+        saveKnownKeys(known);
+        toast("✅ " + lastDevices.size() + " dispositivos marcados como tuyos");
+        renderSecurity(false);
+    }
+    private void shareSecurity() {
+        String report = p.str("kismet_last_security", "");
+        if (report.isEmpty()) {
+            toast("Primero escanea tu Wi-Fi (seguridad)");
+            return;
+        }
+        Intent send = new Intent(Intent.ACTION_SEND);
+        send.setType("text/plain");
+        send.putExtra(Intent.EXTRA_SUBJECT, "Reporte de seguridad de mi Wi-Fi");
+        send.putExtra(Intent.EXTRA_TEXT, report);
+        try { startActivity(Intent.createChooser(send, "Compartir reporte de seguridad")); }
+        catch (Exception e) { toast("No pude abrir el menú de compartir"); }
+    }
+
+    // ---------- Modo privilegiado opcional (Shizuku / root) ----------
+    private void refreshPrivStatus() {
+        if (privOut == null) return;
+        StringBuilder sb = new StringBuilder(KismetPriv.shizukuStatus(this));
+        sb.append("\n\n").append(rootReady
+                ? "👑 Root: listo ✓ (probado en esta sesión)."
+                : "👑 Root: sin probar o no disponible. Toca «Probar root» si tu cel tiene root; si no, no pasa nada.");
+        privOut.setText(sb.toString());
+    }
+    private void requestShizuku() {
+        if (!KismetPriv.shizukuInstalled(this)) {
+            privOut.setText(KismetPriv.shizukuStatus(this));
+            toast("Shizuku no está instalado");
+            return;
+        }
+        if (!KismetPriv.shizukuRunning()) {
+            privOut.setText(KismetPriv.shizukuStatus(this));
+            toast("Shizuku no está corriendo: actívalo en su app");
+            return;
+        }
+        if (KismetPriv.shizukuGranted()) {
+            refreshPrivStatus();
+            toast("Shizuku ya te dio permiso ✓");
+            return;
+        }
+        try {
+            rikka.shizuku.Shizuku.requestPermission(1001);
+            privOut.setText("⚡ Pedí permiso a Shizuku: acéptalo en la ventana que aparece.");
+        } catch (Throwable t) {
+            privOut.setText("❌ No pude pedir permiso a Shizuku: " + t.getClass().getSimpleName()
+                    + ". Revisa que Shizuku esté corriendo y reintenta.");
+        }
+    }
+    private String gatewayIp() {
+        WifiManager wm = wifiManager();
+        if (wm == null) return "";
+        DhcpInfo d = wm.getDhcpInfo();
+        return d == null || d.gateway == 0 ? "" : ipStr(d.gateway);
+    }
+    /** Revisión de solo lectura de tu red/cel vía Shizuku o root. */
+    private void privReview(final boolean useRoot) {
+        if (privBusy) { toast("Ya estoy revisando, espera…"); return; }
+        if (useRoot && !rootReady) {
+            privOut.setText("👑 Primero toca «Probar root». Si tu cel no tiene root, usa Shizuku o el panel sin root.");
+            return;
+        }
+        if (!useRoot && !KismetPriv.shizukuReady()) {
+            privOut.setText(KismetPriv.shizukuStatus(this));
+            return;
+        }
+        privBusy = true;
+        privOut.setText("⏳ Revisando tu red con " + (useRoot ? "root" : "Shizuku") + "…");
+        final String gw = gatewayIp();
+        new Thread(() -> {
+            java.util.function.Function<String, KismetPriv.Result> run = cmd ->
+                    useRoot ? KismetPriv.runRoot(cmd, 15) : KismetPriv.runShizuku(cmd, 15);
+            StringBuilder sb = new StringBuilder();
+            sb.append(useRoot ? "👑 Revisión con root" : "⚡ Revisión con Shizuku")
+                    .append(" — ").append(now()).append("\n\n");
+
+            KismetPriv.Result neigh = run.apply(KismetPriv.CMD_NEIGH);
+            Map<String, String> macs = new HashMap<>();
+            if (neigh.ok() && neigh.exit == 0) {
+                macs = KismetPriv.parseNeigh(neigh.out);
+                sb.append("📍 Vecinos de tu red (ip neigh): ").append(macs.size()).append('\n');
+                for (Map.Entry<String, String> e : macs.entrySet()) {
+                    sb.append("• ").append(e.getKey()).append(" · MAC ").append(e.getValue()).append('\n');
+                }
+                if (macs.isEmpty()) sb.append("(Sin entradas con MAC todavía; escanea tu Wi-Fi y reintenta.)\n");
+            } else {
+                sb.append("📍 ip neigh no salió: ").append(privErr(neigh)).append('\n');
+            }
+
+            KismetPriv.Result addr = run.apply(KismetPriv.CMD_ADDR);
+            KismetPriv.Result route = run.apply(KismetPriv.CMD_ROUTE);
+            String addrSummary = KismetPriv.summarizeAddrRoute(
+                    addr.ok() ? addr.out : "", route.ok() ? route.out : "");
+            if (!addrSummary.isEmpty()) sb.append("\n🌐 Tus interfaces y ruta:\n").append(addrSummary).append('\n');
+
+            if (KismetPriv.validIpv4(gw)) {
+                KismetPriv.Result ping = run.apply(KismetPriv.pingCmd(gw));
+                sb.append("\n📶 Ping a tu módem (").append(gw).append("): ");
+                if (ping.ok() && ping.exit == 0) {
+                    String line = "";
+                    for (String l : ping.out.split("\n")) if (l.contains("packets transmitted") || l.contains("rtt")) line += l.trim() + " ";
+                    sb.append(line.isEmpty() ? "responde ✓" : line.trim()).append('\n');
+                } else {
+                    sb.append("no respondió (").append(privErr(ping)).append(")\n");
+                }
+            }
+
+            KismetPriv.Result ss = run.apply(KismetPriv.CMD_SS);
+            if (ss.ok() && !ss.out.trim().isEmpty()) {
+                String[] lines = ss.out.trim().split("\n");
+                sb.append("\n🔌 Sockets escuchando/activos (ss): ").append(Math.max(0, lines.length - 1)).append('\n');
+                for (int i = 0; i < Math.min(lines.length, 12); i++) sb.append("• ").append(lines[i].trim()).append('\n');
+            } else {
+                sb.append("\n🔌 ss no salió: ").append(privErr(ss)).append('\n');
+            }
+
+            KismetPriv.Result dump = run.apply(KismetPriv.CMD_WIFI_DUMP);
+            String dumpSummary = dump.ok() ? KismetPriv.summarizeWifiDump(dump.out) : "";
+            if (!dumpSummary.isEmpty()) sb.append("\n📡 Wi-Fi según el sistema (dumpsys):\n").append(dumpSummary).append('\n');
+
+            final String out = sb.toString().trim();
+            final Map<String, String> fMacs = macs;
+            runOnUiThread(() -> {
+                privBusy = false;
+                privOut.setText(out);
+                // las MAC alimentan el panel de seguridad
+                if (!fMacs.isEmpty() && !lastDevices.isEmpty()) {
+                    boolean changed = false;
+                    for (Device d : lastDevices) {
+                        String mac = fMacs.get(d.ip);
+                        if (mac != null && !mac.equals(d.mac)) { d.mac = mac; changed = true; }
+                    }
+                    if (changed) {
+                        renderSecurity(false);
+                        toast("MACs reales agregadas al panel de seguridad ✓");
+                    }
+                }
+            });
+        }).start();
+    }
+    private String privErr(KismetPriv.Result r) {
+        if (r.timeout) return "tardó demasiado";
+        if (!r.error.isEmpty()) return r.error;
+        String detail = KismetPriv.firstLine((r.err + r.out).trim());
+        return "salió con código " + r.exit + (detail.isEmpty() ? "" : " — " + detail);
+    }
+    private void testRoot() {
+        if (privBusy) { toast("Espera a que termine lo anterior…"); return; }
+        privBusy = true;
+        privOut.setText("⏳ Probando root (si sale la ventana de Magisk, acéptala)…");
+        new Thread(() -> {
+            boolean[] ready = {false};
+            String status = KismetPriv.testRoot(ready);
+            runOnUiThread(() -> {
+                privBusy = false;
+                rootReady = ready[0];
+                privOut.setText(status + "\n\n" + KismetPriv.shizukuStatus(this));
+            });
+        }).start();
+    }
+    private void rootTcpdump(final Button btn) {
+        if (privBusy) { toast("Espera a que termine lo anterior…"); return; }
+        if (!rootReady) {
+            privOut.setText("👑 La captura con tcpdump necesita root: primero toca «Probar root». Sin root tienes la captura 🦈 por VPN local de abajo.");
+            return;
+        }
+        privBusy = true;
+        btn.setEnabled(false);
+        privOut.setText("⏳ Buscando tcpdump en tu cel…");
+        new Thread(() -> {
+            KismetPriv.Result which = KismetPriv.runRoot(KismetPriv.CMD_TCPDUMP_WHICH, 10);
+            String tcpdump = which.ok() ? KismetPriv.firstLine(which.out) : "";
+            if (tcpdump.isEmpty() || !tcpdump.startsWith("/")) {
+                runOnUiThread(() -> {
+                    privBusy = false; btn.setEnabled(true);
+                    privOut.setText("👑 Root listo, pero tu cel no trae tcpdump instalado, así que no puedo capturar la interfaz Wi-Fi con root. "
+                            + "No pasa nada: la captura 🦈 por VPN local (sin root) sigue funcionando abajo.");
+                });
+                return;
+            }
+            java.io.File dir = new java.io.File(getExternalFilesDir(null), "capturas");
+            dir.mkdirs();
+            String name = "root-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".pcap";
+            java.io.File file = new java.io.File(dir, name);
+            String path = file.getAbsolutePath();
+            if (!path.matches("[A-Za-z0-9/._-]+")) {
+                runOnUiThread(() -> {
+                    privBusy = false; btn.setEnabled(true);
+                    privOut.setText("❌ Ruta de captura no válida; no capturo por seguridad.");
+                });
+                return;
+            }
+            runOnUiThread(() -> privOut.setText("🔴 Capturando tu interfaz Wi-Fi con tcpdump (máx 15 s o 500 paquetes)…"));
+            // interfaz Wi-Fi típica wlan0; si no existe, tcpdump falla y se reporta tal cual
+            String cmd = "timeout 15 " + tcpdump + " -i wlan0 -c 500 -w " + path + " 2>&1; chmod 644 " + path;
+            KismetPriv.Result cap = KismetPriv.runRoot(cmd, 30);
+            runOnUiThread(() -> {
+                privBusy = false; btn.setEnabled(true);
+                if (file.exists() && file.length() > 24) {
+                    rootPcapPath = path;
+                    privOut.setText("✅ Captura root guardada: " + name + " (" + file.length() / 1024 + " KB).\n"
+                            + "Toca «Compartir captura root» para exportarla o ábrela con el visor .pcap de abajo.\n"
+                            + "Nota: es el tráfico de tu interfaz Wi-Fi; el modo monitor depende del hardware/driver y no está garantizado.");
+                } else {
+                    privOut.setText("❌ tcpdump no capturó nada útil. Salida: "
+                            + KismetPriv.trim((cap.out + cap.err).trim(), 400)
+                            + "\nPuede que tu interfaz no se llame wlan0 o que el driver no deje capturar así. La captura 🦈 por VPN local sigue disponible.");
+                }
+            });
+        }).start();
+    }
+    private void shareRootPcap() {
+        if (rootPcapPath.isEmpty() || !new java.io.File(rootPcapPath).exists()) {
+            toast("Todavía no hay captura root: haz una primero");
+            return;
+        }
+        try {
+            java.io.File src = new java.io.File(rootPcapPath);
+            java.io.File dir = new java.io.File(getCacheDir(), "share");
+            dir.mkdirs();
+            java.io.File dst = new java.io.File(dir, src.getName());
+            try (java.io.FileInputStream in = new java.io.FileInputStream(src);
+                 java.io.FileOutputStream out = new java.io.FileOutputStream(dst)) {
+                byte[] buf = new byte[65536]; int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            }
+            android.net.Uri u = android.net.Uri.parse("content://" + getPackageName() + ".share/" + dst.getName());
+            Intent send = new Intent(Intent.ACTION_SEND)
+                    .setType("application/vnd.tcpdump.pcap")
+                    .putExtra(Intent.EXTRA_STREAM, u)
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(android.content.ClipData.newRawUri(dst.getName(), u));
+            startActivity(Intent.createChooser(send, "Compartir captura root .pcap"));
+        } catch (Exception e) {
+            toast("No pude compartir la captura root");
+        }
+    }
+
     // ---------- Historial / reporte ----------
     private void shareReport() {
         StringBuilder sb = new StringBuilder("📡 Reporte Kismet de Kira — ").append(now()).append("\n\n");
@@ -1061,6 +1610,10 @@ public class KismetToolsActivity extends Screen {
     }
 
     @Override protected void onDestroy() {
+        try {
+            if (shizukuPermListener != null) rikka.shizuku.Shizuku.removeRequestPermissionResultListener(shizukuPermListener);
+            if (shizukuBinderListener != null) rikka.shizuku.Shizuku.removeBinderReceivedListener(shizukuBinderListener);
+        } catch (Throwable ignored) { }
         if (scanReceiver != null) { try { unregisterReceiver(scanReceiver); } catch (Exception ignored) { } }
         if (bleScanning) {
             bleScanning = false;

@@ -783,11 +783,12 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         Item it = addItem("assistant", "", her ? "foto de Kira" : "imagen", key, null);
         it.text = ""; stage.burst("📸", 5);
         imgExec.execute(() -> {
-            File f = Img.fetch(this, prompt, seed, key);
-            if (f == null) { try { Thread.sleep(2000); } catch (InterruptedException ignored) { } f = Img.fetch(this, prompt, seed, key); }   // un reintento
+            File f = Img.fetch(this, prompt, seed, key);   // la cadena HF ya reintenta y cae entre modelos; motivo en Img.lastError()
             final File ff = f;
             h.post(() -> {
-                if (ff == null) { items.remove(it); if (it.view != null) list.removeView(it.view); save(); add("assistant", Humano.pick(PHOTO_FAIL), "imagen falló"); return; }
+                if (ff == null) { items.remove(it); if (it.view != null) list.removeView(it.view); save();
+                    String why = Img.lastError();
+                    add("assistant", Humano.pick(PHOTO_FAIL) + (why.isEmpty() ? "" : "\n\n🔎 Motivo: " + why), "imagen falló"); return; }
                 it.text = Humano.pick(her ? PHOTO_HER : PHOTO_OTHER); save();
                 int i = list.indexOfChild(it.view); if (i >= 0) { list.removeViewAt(i); View nv = bubble(it); list.addView(nv, i); }
                 scrollDown();

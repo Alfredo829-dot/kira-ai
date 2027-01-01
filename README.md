@@ -2,7 +2,21 @@
 
 App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp oscuro. Sin servidor propio: llama directo a proveedores gratis con TUS llaves (cifradas solo en tu cel). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** [Releases](../../releases) → APK completa y demo de 30 min (la versión vigente del código es **2.5.0**; compila con `app/build.sh`).
+**Descarga:** [Releases](../../releases) → APK completa y demo de 30 min (la versión vigente del código es **2.6.1**; compila con `app/build.sh`).
+
+## Nuevo en 2.6.1 — Arreglo de imágenes con Hugging Face
+- **Causa del fallo:** la ruta `hf-inference` del router de Hugging Face ya no sirve `FLUX.1-schnell` ni SDXL (verificado contra la API de modelos: ahí solo queda `stabilityai/stable-diffusion-3-medium-diffusers`); FLUX y SDXL ahora van por el proveedor **fal-ai** de Inference Providers, con el mismo token `hf_`.
+- **Cadena con respaldo:** FLUX.1-schnell (fal-ai, cola asíncrona con polling) → SD3-medium (hf-inference) → SDXL (fal-ai); con el motor SDXL, SDXL va primero. Un modelo propio en Ajustes se prueba primero por hf-inference. Parámetros correctos por modelo (FLUX sin `negative_prompt`, 4 pasos; tamaño 768×1024), reintento en 503 usando `estimated_time` y `wait_for_model`.
+- **Errores visibles:** ya nada falla en silencio; el chat y Ajustes muestran el motivo exacto (401 token sin permiso de inferencia, 402 sin créditos, 403 modelo gated, 404 no disponible, 429 cuota, 503 cargando) con el mensaje del servidor.
+- **🧪 Probar imágenes HF** en Ajustes → 📸 Fotos por chat: genera una imagen chica de prueba y dice qué modelo respondió o el error exacto. El token debe ser fine-grained con permiso **«Make calls to Inference Providers»** (un token solo Read ya no alcanza; claves tipo AWS no sirven).
+- Límites honestos: sin un token real no se pudo probar contra Hugging Face al compilar; el diagnóstico en la app dice el error exacto en tu cel. La generación consume tu cuota/créditos de Inference Providers.
+
+## Nuevo en 2.6.0 — Seguridad de mi Wi-Fi + Shizuku/root opcionales
+Menú ⋮ → 📡 Herramientas Kismet. La base sigue siendo solo cel sin root ni Shizuku (todo lo de 2.5.0 intacto); esto es para vigilar TU red, a la que estás conectado por las buenas, no redes ajenas.
+- **🛡️ Panel de seguridad de mi Wi-Fi (sin root):** escanea los dispositivos de tu red con IP, nombre, MAC si está disponible y puertos abiertos (incluye sensibles: FTP 21, Telnet 23, NetBIOS 139, SMB 445, RDP 3389, VNC 5900, con aviso ⚠️). Marca «✅ Estos son los míos» y en los siguientes escaneos resalta **⚠️ DESCONOCIDO** y avisa si apareció un dispositivo nuevo. Historial local de primera/última vez visto por dispositivo, resumen de tu red (seguridad WPA2/WPA3/abierta, canal y saturación, totales/desconocidos) y reporte de seguridad compartible.
+- **⚡ Modo Shizuku (opcional):** API oficial de Shizuku **13.1.5** (`dev.rikka.shizuku:api/provider/aidl/shared` desde Maven Central; `classes.jar` de cada AAR en `app/libs/`, compilados y dexados por `build.sh` sin Gradle; provider oficial registrado en el Manifest). Estado en pantalla (no instalado / no corriendo / sin permiso / listo), botón de pedir permiso, y revisión de tu red con comandos fijos de solo lectura: `ip neigh show` (MACs reales que alimentan el panel), `ip addr`/`ip route`, `ping` a tu módem, `ss -tulpn` y resumen de `dumpsys wifi`. Sin consola libre.
+- **👑 Modo root (opcional):** botón «Probar root» (`su -c id`), misma revisión de solo lectura vía `su`, y si tu cel trae `tcpdump`, captura de tu interfaz Wi-Fi (`wlan0`, máx 15 s o 500 paquetes) a `.pcap` compartible. Si no hay tcpdump, lo dice claro.
+- Límites honestos: Shizuku/root nunca son requeridos; sin ellos el panel puede no mostrar MACs (la tabla ARP viene restringida en Android moderno). El modo monitor no está garantizado (depende del hardware/driver), no se ve el contenido del tráfico de otros dispositivos, y algunos equipos que no responden ping ni tienen puertos comunes abiertos pueden no salir en el escaneo.
 
 ## Nuevo en 2.5.0 — Kismet modo solo cel (sin servidor, sin root, sin Shizuku)
 Menú ⋮ → 📡 Herramientas Kismet, pensado para quien no tiene compu ni servidor: primero lo que funciona solo con el teléfono.

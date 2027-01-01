@@ -104,10 +104,15 @@ public class SettingsActivity extends Screen {
         imgUrl = field("Enlace de imágenes (https://…)"); imgUrl.setText(p.str("img_url", ""));
         keyFields.add(keyField("Clave del enlace", "img_token"));
         header("🤗 Hugging Face (imágenes gratis)", "https://huggingface.co/settings/tokens");
-        note("Crea tu token gratis en huggingface.co → Settings → Access Tokens (Read alcanza). Pégalo aquí: se guarda cifrado solo en tu cel, nunca en el código.");
+        note("Crea tu token en huggingface.co → Settings → Access Tokens. OJO: un token solo de lectura (Read) ya NO alcanza para imágenes: crea uno fine-grained y marca el permiso «Make calls to Inference Providers». Debe empezar con hf_. Claves tipo AWS no sirven. Pégalo aquí: se guarda cifrado solo en tu cel, nunca en el código.");
         keyFields.add(keyField("Token de Hugging Face  (hf_…)", "hf_token"));
         hfModel = field("Modelo de imágenes (vacío = FLUX.1-schnell)"); hfModel.setText(p.str("hf_model", ""));
-        note("Modelos que jalan en la capa gratuita: black-forest-labs/FLUX.1-schnell (rápido, recomendado) o stabilityai/stable-diffusion-xl-base-1.0 (SDXL). Si el modelo está cargando, Kira espera y reintenta sola.");
+        note("Cómo genera Kira (2.6.1): FLUX.1-schnell vía el proveedor fal-ai de Hugging Face; si falla, cae a SD3-medium (hf-inference) y luego a SDXL. Todo con tu mismo token hf_ y tus créditos/cuota gratis de Inference Providers. Si dejas un modelo propio arriba, se prueba primero por hf-inference. Si algo falla, Kira te dice el motivo exacto en el chat.");
+        Button hfTest = Ui.button(this, "🧪 Probar imágenes HF", 0xFF3A3340); body.addView(hfTest, Ui.lpm(this, -1, -2, 8));
+        hfTest.setOnClickListener(v -> { save(); hfTest.setEnabled(false); hfTest.setText("Generando imagen de prueba…");
+            new Thread(() -> { String r = Img.testHf(this);
+                runOnUiThread(() -> { hfTest.setEnabled(true); hfTest.setText("🧪 Probar imágenes HF");
+                    new AlertDialog.Builder(this).setTitle("🤗 Hugging Face").setMessage(r).setPositiveButton("Ok", null).show(); }); }).start(); });
         if (!Cfg.DEMO) {
             note("Motor de fotos:");
             final String[][] engines = {{"link", "Mi enlace de imágenes"}, {"gemini", "Gemini (mi app)"}, {"hf", "Hugging Face (gratis)"}, {"sdxl", "SDXL (Stable Diffusion XL)"}};

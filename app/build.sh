@@ -1,12 +1,12 @@
 #!/bin/bash
 # Kira AI 1.5.x (puro chat): aapt2 + javac + d8 + zipalign + apksigner, sin Gradle.
-#   ./build.sh                         → KiraAI-2.5.0.apk        (com.kiraai.app)
-#   DEMO=1 ./build.sh                  → KiraAI-Demo-2.5.0.apk   (com.kiraai.demo, se apaga a los 30 min de uso)
+#   ./build.sh                         → KiraAI-2.6.1.apk        (com.kiraai.app)
+#   DEMO=1 ./build.sh                  → KiraAI-Demo-2.6.1.apk   (com.kiraai.demo, se apaga a los 30 min de uso)
 #   DEMO=1 DEMO_MIN=45 ./build.sh      → demo de 45 minutos
 #   TEST=1 ABIS=x86_64 ./build.sh      → APK solo pa emulador (ganchos adb, NO subir)
 set -euo pipefail
 cd "$(dirname "$0")"
-VER=${VER:-2.5.0}; CODE=${CODE:-30}
+VER=${VER:-2.6.1}; CODE=${CODE:-32}
 TC=${TC:-/workspace/panel-cel/toolchain}
 if [ -d "$TC/jdk" ]; then export JAVA_HOME=$TC/jdk; else export JAVA_HOME=$TC/jdk-17.0.20.1+1; fi; export PATH=$JAVA_HOME/bin:$PATH
 BT=$TC/sdk/build-tools/36.0.0; AJ=$TC/sdk/platforms/android-36/android.jar
@@ -24,7 +24,7 @@ if [ "${DEMO:-0}" = 1 ]; then
 else APK="KiraAI-$VER.apk"; fi
 if [ "${TEST:-0}" = 1 ]; then sed -i 's/static boolean TEST = false;/static boolean TEST = true;/' $CFG; APK="/tmp/${APK%.apk}-test-solo-emulador.apk"; fi
 MAN=AndroidManifest.xml
-if [ "${DEMO:-0}" = 1 ]; then M2=/tmp/kira-man-demo-$$.xml; sed 's#android:authorities="com.kiraai.app.share"#android:authorities="com.kiraai.demo.share"#' "$MAN" > $M2; MAN=$M2; fi
+if [ "${DEMO:-0}" = 1 ]; then M2=/tmp/kira-man-demo-$$.xml; sed 's#android:authorities="com.kiraai.app.share"#android:authorities="com.kiraai.demo.share"#; s#android:authorities="com.kiraai.app.shizuku"#android:authorities="com.kiraai.demo.shizuku"#' "$MAN" > $M2; MAN=$M2; fi
 if [ "${TEST:-0}" = 1 ]; then MT=/tmp/kira-man-$$.xml; sed 's#usesCleartextTraffic="false"#usesCleartextTraffic="true"#' "$MAN" > $MT; MAN=$MT; fi
 rm -rf "$OUT"; mkdir -p "$OUT/cls" "$OUT/compiled" "$OUT/compiled-demo" "$OUT/gen" "$OUT/dex"
 "$BT/aapt2" compile --dir res -o "$OUT/compiled"
@@ -32,8 +32,10 @@ OVER=()
 if [ "${DEMO:-0}" = 1 ]; then "$BT/aapt2" compile --dir res-demo -o "$OUT/compiled-demo"; for f in "$OUT/compiled-demo"/*.flat; do OVER+=(-R "$f"); done; fi
 "$BT/aapt2" link -I "$AJ" --manifest "$MAN" --min-sdk-version 26 --target-sdk-version 34 \
   --version-code "$CODE" --version-name "$VER" --java "$OUT/gen" -A assets -0 mp4 "${LINKX[@]}" -o "$OUT/base.apk" "$OUT/compiled"/*.flat "${OVER[@]}"
-javac -encoding UTF-8 --release 11 -Xlint:-options -Xlint:-deprecation -cp "$AJ" -d "$OUT/cls" $(find $SRC "$OUT/gen" -name '*.java')
-"$BT/d8" --release --min-api 26 --lib "$AJ" --output "$OUT/dex" $(find "$OUT/cls" -name '*.class')
+# Shizuku API oficial 13.1.5 (Maven Central, AAR -> classes.jar en libs/): modo privilegiado opcional 2.6.0
+LIBS=(); CP="$AJ"; for j in libs/*.jar; do [ -f "$j" ] && { LIBS+=("$j"); CP="$CP:$j"; }; done
+javac -encoding UTF-8 --release 11 -Xlint:-options -Xlint:-deprecation -cp "$CP" -d "$OUT/cls" $(find $SRC "$OUT/gen" -name '*.java')
+"$BT/d8" --release --min-api 26 --lib "$AJ" --output "$OUT/dex" $(find "$OUT/cls" -name '*.class') "${LIBS[@]}"
 cp "$OUT/base.apk" "$OUT/unsigned.apk"
 python3 -c "import zipfile,glob,os,sys; z=zipfile.ZipFile(sys.argv[1],'a',zipfile.ZIP_DEFLATED); [z.write(f,os.path.basename(f)) for f in sorted(glob.glob(sys.argv[2]+'/*.dex'))]; z.close()" "$OUT/unsigned.apk" "$OUT/dex"
 # Kira sin internet (llama.cpp). ABIS=arm64-v8a por defecto (Galaxy A17); en emulador x86_64 no hay lib → solo nube.
