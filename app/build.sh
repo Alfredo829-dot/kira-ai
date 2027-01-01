@@ -1,12 +1,12 @@
 #!/bin/bash
 # Kira AI 1.5.x (puro chat): aapt2 + javac + d8 + zipalign + apksigner, sin Gradle.
-#   ./build.sh                         → KiraAI-2.3.0.apk        (com.kiraai.app)
-#   DEMO=1 ./build.sh                  → KiraAI-Demo-2.3.0.apk   (com.kiraai.demo, se apaga a los 30 min de uso)
+#   ./build.sh                         → KiraAI-2.4.0.apk        (com.kiraai.app)
+#   DEMO=1 ./build.sh                  → KiraAI-Demo-2.4.0.apk   (com.kiraai.demo, se apaga a los 30 min de uso)
 #   DEMO=1 DEMO_MIN=45 ./build.sh      → demo de 45 minutos
 #   TEST=1 ABIS=x86_64 ./build.sh      → APK solo pa emulador (ganchos adb, NO subir)
 set -euo pipefail
 cd "$(dirname "$0")"
-VER=${VER:-2.3.0}; CODE=${CODE:-28}
+VER=${VER:-2.4.0}; CODE=${CODE:-29}
 TC=${TC:-/workspace/panel-cel/toolchain}
 if [ -d "$TC/jdk" ]; then export JAVA_HOME=$TC/jdk; else export JAVA_HOME=$TC/jdk-17.0.20.1+1; fi; export PATH=$JAVA_HOME/bin:$PATH
 BT=$TC/sdk/build-tools/36.0.0; AJ=$TC/sdk/platforms/android-36/android.jar

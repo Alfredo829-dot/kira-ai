@@ -2,7 +2,16 @@
 
 App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp oscuro. Sin servidor propio: llama directo a proveedores gratis con TUS llaves (cifradas solo en tu cel). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** [Releases](../../releases) → APK completa y demo de 30 min (la versión vigente del código es **2.3.0**; compila con `app/build.sh`).
+**Descarga:** [Releases](../../releases) → APK completa y demo de 30 min (la versión vigente del código es **2.4.0**; compila con `app/build.sh`).
+
+## Nuevo en 2.4.0 — Herramienta Kismet de verdad (ya no es un atajo al repo)
+Menú ⋮ → 📡 Herramientas Kismet, todo dentro de la app:
+- **🔐 Credenciales del servidor Kismet:** servidor/IP, puerto (2501), usuario, contraseña y API key opcional; contraseña y API key cifradas solo en tu cel, con botón **Probar conexión** contra `/session/check_session` + `/system/status.json`.
+- **📡 Panel en vivo:** estado del sistema, fuentes de datos, puntos de acceso Wi-Fi y alertas, directo a la API REST de tu servidor Kismet (Basic auth o API key), resumido dentro de la app.
+- **📶 Wi-Fi de este cel:** conexión actual y escaneo de redes cercanas (SSID, señal, canal, seguridad) con permiso de Android; escaneo normal sin root, no modo monitor.
+- **📚 Documentos offline completos:** toda la documentación actual (kismet-web-docs) y la anterior (kismet-docs) dentro del APK, con buscador y lector interno, y **preguntarle a Kira** sobre el documento abierto con tus llaves.
+- **🔑 Credenciales de Kira:** cuántas llaves Groq/Gemini/HF hay (enmascaradas) y prueba de llaves.
+- Límites honestos: la captura en modo monitor la hace un servidor Kismet externo (compu/Raspberry con antena); Kira se conecta a él y escanea el Wi-Fi normal del cel. Como Kismet local suele ir por HTTP en tu red, la app permite HTTP para esa conexión: úsala solo en redes de confianza.
 
 ## Nuevo en 2.3.0 — Herramientas Kismet
 Menú ⋮ → 📡 Herramientas Kismet: acceso por separado a Kismet (código fuente), kismet-web-docs (documentación actual) y kismet-docs (deprecated). Kismet no se ejecuta dentro de Kira (la captura Wi-Fi en Android requeriría nativo/root/modo monitor).
@@ -96,7 +105,7 @@ Igual que la completa, pero se apaga sola tras **30 min de uso real** (solo cuen
 
 ## Compilar
 `app/build.sh` (sin Gradle; aapt2 + javac + d8 + apksigner, firma alfredo-release):
-`./build.sh` → `KiraAI-2.3.0.apk` · `DEMO=1 ./build.sh` → `KiraAI-Demo-2.3.0.apk` · `TEST=1 ABIS=x86_64 ./build.sh` → solo emulador (ganchos adb, no subir).
+`./build.sh` → `KiraAI-2.4.0.apk` · `DEMO=1 ./build.sh` → `KiraAI-Demo-2.4.0.apk` · `TEST=1 ABIS=x86_64 ./build.sh` → solo emulador (ganchos adb, no subir).
 
 # Historial
 ## Nuevo en 1.4 — más humana + funciona sin internet

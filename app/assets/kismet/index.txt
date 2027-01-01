@@ -1,0 +1,275 @@
+old/README.md	DEPRECATED
+old/devel/.gitignore	.gitignore
+old/devel/adding_tag_parsers.md	Extending device and data tracking
+old/devel/datasource.md	Creating Kismet datasources
+old/devel/datasource_capframework.md	Datasource capframework library
+old/devel/datatracker.md	Extending device and data tracking
+old/devel/helper_interface.md	Helper tools
+old/devel/log_kismet.md	Kismetdb logs
+old/devel/pcapng_gps.md	Pcap-NG GPS
+old/devel/plugin.md	Creating Kismet plugins
+old/devel/plugin_http_helper.md	Kismet External HTTP Helper Plugins
+old/devel/rest/000-rest_endpoints.md	REST webserver endpoints
+old/devel/rest/001-api_updates.md	API Changes and Updates
+old/devel/rest/005-exploring.md	Exploring endpoints
+old/devel/rest/010-serialization.md	Serialization types
+old/devel/rest/015-logins_and_sessions.md	Logins and sessions
+old/devel/rest/020-commands.md	Commands
+old/devel/rest/021-keys_and_macs.md	Keys and MAC addresses
+old/devel/rest/030-system.md	System status
+old/devel/rest/031-eventbus.md	Eventbus socket
+old/devel/rest/035-devices.md	Devices
+old/devel/rest/040-device_views.md	Device views
+old/devel/rest/045-messages.md	Messages
+old/devel/rest/050-alerts.md	Alerts
+old/devel/rest/055-channels.md	Channels
+old/devel/rest/060-datasources.md	Datasources
+old/devel/rest/065-gps.md	GPS
+old/devel/rest/070-packet_capture.md	Packet capture
+old/devel/rest/071-packet_filter.md	Filters
+old/devel/rest/075-plugins.md	Plugins
+old/devel/rest/080-streams.md	Streams
+old/devel/rest/085-logging.md	Logging
+old/devel/rest/086-poi.md	Points of interest
+old/devel/rest/090-kismetdb.md	KismetDB logs
+old/devel/rest/095-phydot11.md	Phy80211 Wi-Fi
+old/devel/rest/101-phydot11_ssidscan.md	Phy802.11 SSID Scan module
+old/devel/rest/102-phydot11_scansource.md	Phy802.11 Scanning-mode Sources
+old/devel/rest/103-phydot11_ssidtracker.md	SSID views
+old/devel/rest/105-phyuav.md	UAV / Drones
+old/devel/rest/110-phybluetooth_bluetoothscan.md	PhyBluetooth Scanning-mode Sources
+old/devel/rest/115-phyadsb.md	ADSB
+old/devel/rest/_base.md	xyz
+old/devel/rest/_links.md	 links
+old/devel/tracked_component.md	Creating tracked components
+old/devel/webui.jquery.kismet.devicedata.md	Extending the webui - device data
+old/devel/webui.md	Extending the web ui
+old/howto/openwrt.md	Building Kismet for OpenWRT
+old/howto/remote-capture-build.md	OpenWRT remote capture
+old/howto/win10.md	Kismet on Win10 WSL
+old/jupyter/intro_to_pandas.ipynb	intro to pandas
+old/readme/000-intro.md	Introduction
+old/readme/001-git_version.md	Git and Beta
+old/readme/005-quickstart_compiling.md	Compiling quickstart
+old/readme/006-packages.md	Official Kismet packages
+old/readme/010-suid.md	Installing Kismet: SUID vs Non-SUID
+old/readme/011-starting.md	Starting Kismet
+old/readme/015-upgrading.md	Upgrading
+old/readme/020-debugging.md	Debugging
+old/readme/025-config_files.md	Config Files
+old/readme/026-packaging.md	Packaging
+old/readme/030-config_logging.md	Logging
+old/readme/031-logging_kismetdb.md	Logging
+old/readme/031-logging_pcap.md	Pcap logging
+old/readme/031-logging_wiglecsv.md	Wigle logging
+old/readme/035-generic_datasources.md	Data sources
+old/readme/040-datasources_wifi.md	Wi-Fi sources
+old/readme/045-datasources_bluetooth.md	Bluetooth sources
+old/readme/046-datasources_802154.md	802.15.4 sources
+old/readme/050-datasources_pcapfile.md	Pcap capture file source
+old/readme/051-datasources_kismetdb.md	KismetDB file source
+old/readme/055-datasources_sdr_rtl433.md	SDR rtl433 sources
+old/readme/056-datasources_sdr_rtlamr.md	SDR rtlamr sources
+old/readme/057-datasources_sdr_rtladsb.md	SDR rtladsb sources
+old/readme/060-datasources_mousejack.md	nRF Mousejack sources
+old/readme/070-alerts.md	Alerts and WIDS
+old/readme/080-remote_capture.md	Remote capture
+old/readme/085-server_announcing.md	Server Announcements
+old/readme/100-webserver.md	Webserver
+old/readme/110-gps.md	GPS
+old/readme/120-performance_and_mem.md	Performance and Memory Tuning
+old/readme/150-siem.md	Prelude SIEM
+old/readme/160-logs_wigle.md	Kismet and Wigle
+old/readme/161-logs_json.md	Kismetdb to JSON
+old/readme/162-logs_strip_packets.md	Stripping Kismetdb packet data
+old/readme/163-logs_to_pcap.md	Kismetdb to PCAP
+old/readme/164-logs_statistics.md	Kismetdb Statistics
+old/readme/165-logs_kml.md	Kismet and KML
+old/readme/180-wardrive_mode.md	Kismet Wardriving Mode
+old/readme/200-libraries.md	Included libraries
+old/readme/_base.md	..
+web-DOKS-LICENSE	web DOKS LICENSE
+web-LICENSE	web LICENSE
+web/en/_index.md	 index
+web/en/amazon-hardware.md	Amazon Hardware
+web/en/docs/_index.md	 index
+web/en/docs/api/_index.md	API
+web/en/docs/api/adsb.md	ADSB
+web/en/docs/api/ais.md	AIS
+web/en/docs/api/alerts.md	Alerts
+web/en/docs/api/bluetooth.md	Bluetooth
+web/en/docs/api/bluetooth_scanningmode.md	Scanning mode: Bluetooth
+web/en/docs/api/channels.md	Channels
+web/en/docs/api/command_param.md	API parameters
+web/en/docs/api/datasources.md	Datasources
+web/en/docs/api/device_rules.md	Device rules
+web/en/docs/api/device_views.md	Device views
+web/en/docs/api/devices.md	Devices
+web/en/docs/api/entities.md	Linked wired and Wi-Fi devices
+web/en/docs/api/ethernet.md	Ethernet (IEEE802.3)
+web/en/docs/api/eventbus.md	Eventbus
+web/en/docs/api/exploring.md	Exploring
+web/en/docs/api/gps.md	GPS
+web/en/docs/api/keys_and_macs.md	Keys and MAC addresses
+web/en/docs/api/kismetdb.md	KismetDB
+web/en/docs/api/logging.md	Logging
+web/en/docs/api/login.md	Logins and sessions
+web/en/docs/api/major_changes.md	API changes
+web/en/docs/api/mesh.md	Mesh networks
+web/en/docs/api/messages.md	Messages
+web/en/docs/api/packet_capture.md	Packet capture
+web/en/docs/api/packet_filter.md	Packet filters
+web/en/docs/api/plugins.md	Plugins
+web/en/docs/api/points_of_interest.md	Points of interest
+web/en/docs/api/radiation.md	Radiation
+web/en/docs/api/receiver_range.md	Receiver range
+web/en/docs/api/rest_like.md	REST-like API
+web/en/docs/api/rrd.md	RRD datasets
+web/en/docs/api/serialization.md	Serialization
+web/en/docs/api/streams.md	Streams
+web/en/docs/api/system.md	System status
+web/en/docs/api/uav_drone.md	UAV drones
+web/en/docs/api/webhooks.md	Webhooks
+web/en/docs/api/wifi_dot11.md	Wi-Fi (phy80211)
+web/en/docs/api/wifi_scanningmode.md	Scanning mode:  Wi-Fi
+web/en/docs/api/wifi_ssidtracker.md	Wi-Fi SSIDs
+web/en/docs/dev/_index.md	Development
+web/en/docs/dev/capframework.md	Capture framework
+web/en/docs/dev/datasources.md	Datasources
+web/en/docs/dev/datatypes.md	Extending device and data tracking
+web/en/docs/dev/debugging.md	Debugging
+web/en/docs/dev/external_helpers.md	External helpers
+web/en/docs/dev/kismetdb.md	KismetDB logs
+web/en/docs/dev/pcapng_gps.md	PCAP-NG GPS
+web/en/docs/dev/plugins/_index.md	Plugins
+web/en/docs/dev/plugins/plugins.md	Plugins
+web/en/docs/dev/plugins/plugins_manifest.md	Plugins Manifest
+web/en/docs/dev/plugins/uiplugins_core.md	The kismet object
+web/en/docs/dev/plugins/uiplugins_details.md	Device details
+web/en/docs/dev/plugins/uiplugins_devicelist.md	The device list
+web/en/docs/dev/plugins/uiplugins_insights.md	Insights
+web/en/docs/dev/plugins/uiplugins_intro.md	Writing UI plugins
+web/en/docs/dev/plugins/uiplugins_overview_map.md	Overview and map
+web/en/docs/dev/plugins/uiplugins_page.md	Tabs, menus, and settings
+web/en/docs/dev/plugins/uiplugins_sources.md	Data sources and channels
+web/en/docs/dev/tracked_components.md	Tracked components
+web/en/docs/dev/webui.md	Extending the WebUI
+web/en/docs/dev/webui_devices.md	Extending the WebUI: Devices
+web/en/docs/docs.md	Docs
+web/en/docs/readme/_index.md	 index
+web/en/docs/readme/alerts/_index.md	Alerts
+web/en/docs/readme/alerts/alerts.md	Alerts
+web/en/docs/readme/configuring/_index.md	Configuring
+web/en/docs/readme/configuring/baseline.md	Device baseline
+web/en/docs/readme/configuring/configfiles.md	Configuration Files
+web/en/docs/readme/configuring/device_rules.md	Device rules
+web/en/docs/readme/configuring/randomized_macs.md	Randomized MAC addresses
+web/en/docs/readme/configuring/receiver_range.md	Receiver range
+web/en/docs/readme/configuring/wardrive.md	Wardrive Mode
+web/en/docs/readme/configuring/webhooks.md	Webhooks
+web/en/docs/readme/configuring/webserver.md	Webserver
+web/en/docs/readme/datasources/_index.md	Datasources
+web/en/docs/readme/datasources/adsb-sdrrtladsb.md	ADSB - SDR RTLADSB
+web/en/docs/readme/datasources/ais-sdrrtlais.md	AIS - SDR RTLAIS
+web/en/docs/readme/datasources/aisadsb-sdrrtlaisadsb.md	AIS and ADSB - SDR RTLAISADSB
+web/en/docs/readme/datasources/bluetooth-hci-bluetooth.md	Bluetooth: Linux HCI
+web/en/docs/readme/datasources/bluetooth-nrf51822.md	Bluetooth: nRF 51822
+web/en/docs/readme/datasources/bluetooth-nxpkw41z.md	Zigbee - NXP KW41Z
+web/en/docs/readme/datasources/bluetooth-sniffle-ble.md	Bluetooth: Sniffle BLE (Sonoff ZBDongle-P)
+web/en/docs/readme/datasources/bluetooth-ticc2540.md	Bluetooth: TI-CC-2540
+web/en/docs/readme/datasources/bluetooth-trackers.md	Bluetooth: Trackers, battery, and distance
+web/en/docs/readme/datasources/bluetooth-ubertooth.md	Bluetooth: Ubertooth
+web/en/docs/readme/datasources/bluetooth-wch-ble-analyzer-pro.md	Bluetooth: WCH BLE Analyzer Pro
+web/en/docs/readme/datasources/cell-at.md	Cell: AT modem
+web/en/docs/readme/datasources/cell-diag.md	Cell: Qualcomm DIAG
+web/en/docs/readme/datasources/cell-qmi.md	Cell: QMI and MBIM
+web/en/docs/readme/datasources/cell-usb.md	Cell: modems over libusb
+web/en/docs/readme/datasources/channelhop.md	Channels & Hopping
+web/en/docs/readme/datasources/datasources.md	Datasources
+web/en/docs/readme/datasources/drone-antsdr-droneid.md	Drone: AntSDR DroneID
+web/en/docs/readme/datasources/drone-opendroneid.md	Drone: Open Drone ID / Remote ID
+web/en/docs/readme/datasources/kismetdb.md	Replay: Kismetdb
+web/en/docs/readme/datasources/lora-lorapipe.md	LoRa: LoraPipe
+web/en/docs/readme/datasources/mqtt.md	MQTT
+web/en/docs/readme/datasources/pcapfile.md	Replay: Pcapfile
+web/en/docs/readme/datasources/radiacode.md	Radiation: Radiacode
+web/en/docs/readme/datasources/radiation-btgeiger.md	Radiation: Bluetooth Geiger
+web/en/docs/readme/datasources/radview.md	Radiation: Radview
+web/en/docs/readme/datasources/sensor-sdrrtl433.md	Sensor - SDR rtl_433
+web/en/docs/readme/datasources/wifi-80211p-its.md	Wi-Fi: 802.11p / ITS-G5
+web/en/docs/readme/datasources/wifi-bladerf2-wiphy.md	Wi-Fi: Bladerf2 Wiphy
+web/en/docs/readme/datasources/wifi-hak5-coconut.md	Wi-Fi: Hak5 Wifi Coconut
+web/en/docs/readme/datasources/wifi-halow-mm8108.md	Wi-Fi: HaLow MM8108
+web/en/docs/readme/datasources/wifi-linux.md	Wi-Fi: Linux
+web/en/docs/readme/datasources/wifi-macos.md	Wi-Fi: macOS CoreWLAN
+web/en/docs/readme/datasources/wifi-openbsd.md	Wi-Fi: OpenBSD
+web/en/docs/readme/datasources/wifi-usb-userspace.md	Wi-Fi: USB userspace
+web/en/docs/readme/datasources/wired-linux.md	Ethernet: Linux wired
+web/en/docs/readme/datasources/zigbee-catsnifferv3.md	Zigbee: Catsniffer v3
+web/en/docs/readme/datasources/zigbee-freaklabs.md	Zigbee - Freaklabs
+web/en/docs/readme/datasources/zigbee-nrf52840.md	Zigbee - nRF 52840
+web/en/docs/readme/datasources/zigbee-nxpkw41z.md	Zigbee - NXP KW41Z
+web/en/docs/readme/datasources/zigbee-ravenavr.md	Zigbee - Raven RZUSBSTICK
+web/en/docs/readme/datasources/zigbee-sdrzigbee900.md	Zigbee - SDR 900MHz (RTL-SDR)
+web/en/docs/readme/datasources/zigbee-ticc2531.md	Zigbee: TICC 2531
+web/en/docs/readme/gps/_index.md	GPS
+web/en/docs/readme/gps/gps_cellmodem.md	GPS - Cell modem
+web/en/docs/readme/gps/gps_gpsd.md	GPS - GPSD
+web/en/docs/readme/gps/gps_intro.md	GPS
+web/en/docs/readme/gps/gps_serial.md	GPS - Serial
+web/en/docs/readme/gps/gps_tcp.md	GPS - TCP
+web/en/docs/readme/gps/gps_virtual.md	GPS - Virtual
+web/en/docs/readme/installing/_index.md	 index
+web/en/docs/readme/installing/intro_compiling.md	Introduction
+web/en/docs/readme/installing/linux.md	Linux
+web/en/docs/readme/installing/macos.md	macOS
+web/en/docs/readme/installing/packaging.md	Packaging
+web/en/docs/readme/installing/windows.md	Windows
+web/en/docs/readme/intro/_index.md	Introduction
+web/en/docs/readme/intro/kismet.md	Kismet
+web/en/docs/readme/intro/passive_capture.md	Passive Capture
+web/en/docs/readme/kismetdb/_index.md	Kismetdb Tools
+web/en/docs/readme/kismetdb/kismetdb_cell.md	Kismetdb cell logs
+web/en/docs/readme/kismetdb/kismetdb_device_json.md	Kismetdb to device JSON
+web/en/docs/readme/kismetdb/kismetdb_kml.md	Kismetdb to KML
+web/en/docs/readme/kismetdb/kismetdb_statistics.md	Kismetdb Statistics
+web/en/docs/readme/kismetdb/kismetdb_strip_packets.md	Kismetdb packet stripping
+web/en/docs/readme/kismetdb/kismetdb_to_pcap.md	Kismetdb to PCAP
+web/en/docs/readme/logging/_index.md	Logging
+web/en/docs/readme/logging/kismetdb.md	Kismetdb
+web/en/docs/readme/logging/logging.md	Logging Basics
+web/en/docs/readme/logging/pcap.md	PCAP
+web/en/docs/readme/logging/ringbuffer.md	Pcap-NG Ringbuffer
+web/en/docs/readme/logging/wiglecsv.md	Wiglecsv
+web/en/docs/readme/remotecap/_index.md	Remote Capture
+web/en/docs/readme/remotecap/remotecap.md	Remote Capture
+web/en/docs/readme/starting/_index.md	Starting
+web/en/docs/readme/starting/commandline.md	Command line options
+web/en/docs/readme/starting/starting.md	Launching Kismet
+web/en/docs/readme/tuning/_index.md	Tuning
+web/en/docs/readme/tuning/tuning.md	Tuning
+web/en/docs/readme/webui/_index.md	Web UI
+web/en/docs/readme/webui/webui_filters.md	Device filters
+web/en/docs/readme/webui/webui_intro.md	The new web UI
+web/en/download.md	Downloads
+web/en/hak5-mk7-case/index.md	Hak5 Pineapple Mk7 Case
+web/en/hak5-mk7-case/mk7-case-step1.png	mk7 case step1
+web/en/hak5-mk7-case/mk7-case-step2.png	mk7 case step2
+web/en/hak5-mk7-case/mk7-case-step3.png	mk7 case step3
+web/en/hak5-mk7-led/index.md	Hak5 WiFi Pineapple MK7 LED mod
+web/en/hak5-mk7-led/ledmod.jpg	ledmod
+web/en/images/btc.png	btc
+web/en/images/eth.png	eth
+web/en/images/kismet-web.svg	kismet web
+web/en/packages.md	Packages
+web/en/posts/2022-07-71-wardriving.md	Wardriving & Multple WiFi Cards
+web/en/posts/2022-08-01-release-202208R1.md	Release 2022-08-R1
+web/en/posts/2022-11-11-new-site.md	New Kismet Site
+web/en/posts/_index.md	Posts
+web/en/posts/kismet-2023-07-R1.md	2023 07 20 Release 202307R1
+web/en/posts/kismet-2023-07-R2.md	2025 03 28 Release 202307R2
+web/en/posts/kismet-2025-09-R1.md	2025 09 04 Release 202509R1
+web/en/posts/kismet-2026-10-R1.md	2026 10 29 Release 202610R1
+web/en/projects/index.md	Projects
+web/en/sharkfest26.md	Sharkfest 2026 Resources
+web/en/userspace-wifi/index.md	Userspace USB Wi-Fi

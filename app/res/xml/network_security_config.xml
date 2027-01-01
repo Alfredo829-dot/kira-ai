@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Kira 2.4.0: el servidor Kismet local suele ir por HTTP en la red local (puerto 2501),
+     por eso se permite cleartext. Úsalo solo en redes de confianza. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>
