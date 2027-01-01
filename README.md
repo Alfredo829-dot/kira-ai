@@ -2,7 +2,10 @@
 
 App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp oscuro. Sin servidor propio: llama directo a proveedores gratis con TUS llaves (cifradas solo en tu cel). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** [Releases](../../releases) → APK completa y demo de 30 min (la versión vigente del código es **2.2.0**; compila con `app/build.sh`).
+**Descarga:** [Releases](../../releases) → APK completa y demo de 30 min (la versión vigente del código es **2.3.0**; compila con `app/build.sh`).
+
+## Nuevo en 2.3.0 — Herramientas Kismet
+Menú ⋮ → 📡 Herramientas Kismet: acceso por separado a Kismet (código fuente), kismet-web-docs (documentación actual) y kismet-docs (deprecated). Kismet no se ejecuta dentro de Kira (la captura Wi-Fi en Android requeriría nativo/root/modo monitor).
 
 ## Nuevo en 2.2.0 — varias formas de hacer imágenes
 - **Hugging Face Inference API (capa gratuita):** pega tu token `hf_…` en Ajustes → 📸 Fotos por chat (se guarda cifrado solo en tu cel, nunca en el código). Modelo editable; por defecto `black-forest-labs/FLUX.1-schnell`. Si el modelo está cargando (503), Kira espera y reintenta.
@@ -93,7 +96,7 @@ Igual que la completa, pero se apaga sola tras **30 min de uso real** (solo cuen
 
 ## Compilar
 `app/build.sh` (sin Gradle; aapt2 + javac + d8 + apksigner, firma alfredo-release):
-`./build.sh` → `KiraAI-2.2.0.apk` · `DEMO=1 ./build.sh` → `KiraAI-Demo-2.2.0.apk` · `TEST=1 ABIS=x86_64 ./build.sh` → solo emulador (ganchos adb, no subir).
+`./build.sh` → `KiraAI-2.3.0.apk` · `DEMO=1 ./build.sh` → `KiraAI-Demo-2.3.0.apk` · `TEST=1 ABIS=x86_64 ./build.sh` → solo emulador (ganchos adb, no subir).
 
 # Historial
 ## Nuevo en 1.4 — más humana + funciona sin internet

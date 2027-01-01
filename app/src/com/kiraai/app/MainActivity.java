@@ -650,6 +650,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
         m.getMenu().add(0, 10, 0, "📥 Importar conversación");
         m.getMenu().add(0, 12, 0, "⏰ Recordatorios y pendientes");   // 1.8
         m.getMenu().add(0, 14, 0, "🏢 Empresa IA");   // 2.0.0
+        m.getMenu().add(0, 15, 0, "📡 Herramientas Kismet");   // 2.3.0
         m.setOnMenuItemClickListener(mi -> {
             switch (mi.getItemId()) {
                 case 1: pickMood(); break;
@@ -667,6 +668,7 @@ public class MainActivity extends Activity implements DemoLock.Listener {
                 case 10: importPick(); break;
                 case 12: go(AutoListActivity.class); break;
                 case 14: go(PaperclipWebActivity.class); break;
+                case 15: go(KismetToolsActivity.class); break;
                 case 8: new AlertDialog.Builder(this).setMessage("¿Borrar toda la conversación?").setPositiveButton("Borrar", (d, w) -> resetChat(this)).setNegativeButton("No", null).show(); break;
             }
             return true;
