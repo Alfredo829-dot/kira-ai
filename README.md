@@ -2,7 +2,18 @@
 
 App Android de chat con **Kira** (adulta de 23, siempre 21+), estilo WhatsApp oscuro. Sin servidor propio: llama directo a proveedores gratis con TUS llaves (cifradas solo en tu cel). Ninguna llave va en este repo ni en el APK.
 
-**Descarga:** [Releases](../../releases) → APK completa y demo de 30 min (la versión vigente del código es **2.4.0**; compila con `app/build.sh`).
+**Descarga:** [Releases](../../releases) → APK completa y demo de 30 min (la versión vigente del código es **2.5.0**; compila con `app/build.sh`).
+
+## Nuevo en 2.5.0 — Kismet modo solo cel (sin servidor, sin root, sin Shizuku)
+Menú ⋮ → 📡 Herramientas Kismet, pensado para quien no tiene compu ni servidor: primero lo que funciona solo con el teléfono.
+- **📶 Wi-Fi mejorado:** tu conexión (IP, puerta de enlace, DNS, velocidad, señal), redes cercanas con barras de señal, canal, banda 2.4/5/6 GHz y seguridad, conteo por banda, recomendación de mejor canal 2.4 GHz (1/6/11) y 5 GHz, y aviso ⚠️ en redes abiertas/WEP.
+- **🔵 Bluetooth cercano:** escaneo BLE de 8 segundos (nombre, dirección, señal) más dispositivos vinculados, con permisos normales de Android.
+- **🏠 Dispositivos en tu red:** busca equipos en tu misma Wi-Fi (/24) y puertos comunes abiertos (80, 443, 22, 53, 8080 y 2501 de Kismet), con progreso. Solo para tu red.
+- **🦈 Captura de paquetes sin root (tipo SharkDroid):** VPN local de Android que captura el tráfico de este cel, lo guarda en `.pcap` compartible y lo reenvía con sockets protegidos (UDP/DNS completo y TCP con proxy propio; Kira sale directo fuera del túnel) para no quedarte sin internet. Estado en vivo con paquetes/bytes, flujos y dominios DNS. Visor propio de archivos `.pcap`/`.pcapng` (resumen de protocolos, IPs, puertos, DNS y primeros paquetes) sin root. Límites: no es modo monitor, no ve tráfico de otros dispositivos, IPv6 e ICMP no se reenvían durante la captura, y TLS/QUIC va cifrado (se ven IPs/puertos/DNS, no el contenido).
+- **💾 Historial y reporte:** el último escaneo Wi-Fi/Bluetooth/red se guarda con fecha en el cel y se puede compartir como reporte de texto.
+- **📚 Documentos offline y 🔑 llaves de Kira:** igual que en 2.4.0, con buscador, lector, preguntarle a Kira y prueba de llaves.
+- **🖥 Servidor opcional:** credenciales y panel en vivo de la 2.4.0 quedan al final, detrás del interruptor «Tengo un servidor Kismet», apagado por defecto.
+- Límites honestos: en el cel no hay modo monitor ni captura de paquetes sin root; eso lo hace un servidor Kismet externo con antena. El escaneo Wi-Fi/Bluetooth y el descubrimiento en tu red son los normales de Android, sin root y sin Shizuku.
 
 ## Nuevo en 2.4.0 — Herramienta Kismet de verdad (ya no es un atajo al repo)
 Menú ⋮ → 📡 Herramientas Kismet, todo dentro de la app:
@@ -105,7 +116,7 @@ Igual que la completa, pero se apaga sola tras **30 min de uso real** (solo cuen
 
 ## Compilar
 `app/build.sh` (sin Gradle; aapt2 + javac + d8 + apksigner, firma alfredo-release):
-`./build.sh` → `KiraAI-2.4.0.apk` · `DEMO=1 ./build.sh` → `KiraAI-Demo-2.4.0.apk` · `TEST=1 ABIS=x86_64 ./build.sh` → solo emulador (ganchos adb, no subir).
+`./build.sh` → `KiraAI-2.5.0.apk` · `DEMO=1 ./build.sh` → `KiraAI-Demo-2.5.0.apk` · `TEST=1 ABIS=x86_64 ./build.sh` → solo emulador (ganchos adb, no subir).
 
 # Historial
 ## Nuevo en 1.4 — más humana + funciona sin internet

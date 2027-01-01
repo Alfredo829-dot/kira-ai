@@ -127,7 +127,7 @@ final class ChatIO {
         @Override public boolean onCreate() { return true; }
         private File f(Uri u) { String n = u.getLastPathSegment(); if (n == null || !n.matches("[A-Za-z0-9._-]{1,80}")) n = "kira.txt"; File d = new File(getContext().getCacheDir(), "share"); d.mkdirs(); return new File(d, n); }   // 2.1: nombre seguro
         @Override public ParcelFileDescriptor openFile(Uri u, String mode) throws FileNotFoundException { return ParcelFileDescriptor.open(f(u), ParcelFileDescriptor.MODE_READ_ONLY); }
-        @Override public String getType(Uri u) { String n = String.valueOf(u.getLastPathSegment()); return n.endsWith(".json") ? "application/json" : "text/plain"; }
+        @Override public String getType(Uri u) { String n = String.valueOf(u.getLastPathSegment()); return n.endsWith(".json") ? "application/json" : (n.endsWith(".pcap") ? "application/vnd.tcpdump.pcap" : "text/plain"); }
         @Override public Cursor query(Uri u, String[] p, String s, String[] a, String o) {
             android.database.MatrixCursor c = new android.database.MatrixCursor(p != null ? p : new String[]{"_display_name", "_size"});
             File f = f(u); Object[] row = new Object[c.getColumnCount()];
